@@ -41,8 +41,9 @@ dich bestehlen.
 4. **Prüfe das Ergebnis.** Die erste Adresse in der Adressliste der anderen Wallet (in Sparrow und Electrum der
    Reiter *Addresses*) muss gleich sein wie die erste Bitcoin-Adresse, die du aus der DFX-App notiert hast
    (*Einstellungen → Wallet ausserhalb von DFX öffnen*), und der Saldo muss dem letzten Saldo in der DFX-App
-   entsprechen. Die Empfangsseite der anderen Wallet kann eine spätere, unbenutzte Adresse zeigen; das ist normal. Weichen sie ab, prüfe Typ, Pfad und Passphrase noch einmal.
-   Sende kein Geld, bevor beides übereinstimmt.
+   entsprechen. Weichen die ersten Adressen oder die Saldi ab, prüfe Typ, Pfad und Passphrase noch einmal. Sende
+   kein Geld, bevor beides übereinstimmt. Die Empfangsseite der anderen Wallet kann eine spätere, unbenutzte
+   Adresse zeigen; das ist normal.
 5. **Ethereum und EVM-Netzwerke (nur wenn deine DFX-Wallet sie nutzt):** Importiere dieselben 12 Wörter in
    [MetaMask](https://metamask.io). MetaMask nutzt den Pfad `m/44'/60'/0'/0/i`, denselben wie die DFX-Wallet; das
    erste Konto ist also deine erste EVM-Adresse.

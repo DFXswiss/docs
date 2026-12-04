@@ -38,9 +38,9 @@ you installed yourself from its official source. Anyone who asks you for your wo
    choose "native segwit (p2wpkh)" and keep the path `m/84'/0'/0'`.
 4. **Check the result.** The first address in the other wallet's address list (in Sparrow and Electrum the
    *Addresses* tab) must be the same as the first Bitcoin address you noted from the DFX app (*Settings → Open your
-   wallet outside DFX*), and the balance must match the last balance in the DFX app. The receive screen of the
-   other wallet may show a later, unused address; that is normal. If they differ, check the type, the path and the passphrase again. Do not send funds
-   before both match.
+   wallet outside DFX*), and the balance must match the last balance in the DFX app. If the first addresses or the
+   balances differ, check the type, the path and the passphrase again. Do not send funds before both match. The
+   receive screen of the other wallet may show a later, unused address; that is normal.
 5. **Ethereum and EVM networks (only if your DFX wallet uses them):** import the same 12 words into
    [MetaMask](https://metamask.io). MetaMask uses the path `m/44'/60'/0'/0/i`, the same as the DFX wallet, so the
    first account is your first EVM address.

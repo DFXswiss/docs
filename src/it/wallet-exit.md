@@ -39,8 +39,9 @@ installata personalmente dalla sua fonte ufficiale. Chi chiede le parole sta ten
 4. **Verificare il risultato.** Il primo indirizzo nell’elenco degli indirizzi dell’altro wallet (in Sparrow ed
    Electrum la scheda *Addresses*) deve essere uguale al primo indirizzo Bitcoin annotato dall’app DFX
    (*Impostazioni → Aprire il wallet al di fuori di DFX*), e il saldo deve corrispondere all’ultimo saldo nell’app
-   DFX. La schermata di ricezione dell’altro wallet può mostrare un indirizzo successivo, non usato; è normale. Se sono diversi, controllare di nuovo tipo, percorso e passphrase.
-   Non inviare fondi prima che entrambi corrispondano.
+   DFX. Se i primi indirizzi o i saldi sono diversi, controllare di nuovo tipo, percorso e passphrase. Non inviare
+   fondi prima che entrambi corrispondano. La schermata di ricezione dell’altro wallet può mostrare un indirizzo
+   successivo, non usato; è normale.
 5. **Ethereum e reti EVM (solo se il wallet DFX le usa):** importare le stesse 12 parole in
    [MetaMask](https://metamask.io). MetaMask usa il percorso `m/44'/60'/0'/0/i`, lo stesso del wallet DFX; il primo
    account è quindi il primo indirizzo EVM.
