@@ -38,7 +38,7 @@ you installed yourself from its official source. Anyone who asks you for your wo
    wallet", then "I already have a seed", open **Options**, tick **BIP39 seed**, then choose "native segwit
    (p2wpkh)" and keep the path `m/84'/0'/0'` (Electrum writes it `m/84h/0h/0h`; `h` and `'` mean the same).
 4. **Check the result.** The first address in the other wallet's address list (in Sparrow the *Addresses* tab; in
-   Electrum first turn on *View → Show Addresses*, then the *Addresses* tab) must be the same as the first Bitcoin
+   Electrum first tick *View → Addresses*, then open the *Addresses* tab) must be the same as the first Bitcoin
    address you noted from the DFX app (*Settings → Open your wallet outside DFX*), and the balance must match the
    last balance in the DFX app. If you could not note the address, an address you once received Bitcoin on must
    appear in that list. If the first addresses or the balances differ, check the type, the path and the passphrase
