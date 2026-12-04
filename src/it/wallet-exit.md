@@ -11,7 +11,7 @@ installata personalmente dalla sua fonte ufficiale. Chi chiede le parole sta ten
 
 ## Cosa serve
 
-- **Le 12 parole di recupero.** Nell’app DFX si trovano in *Wallet → Impostazioni → Esportare la frase di recupero*.
+- **Le 12 parole di recupero.** Nell’app DFX si trovano in *Impostazioni → Esportare la frase di recupero*.
   Senza le parole questa guida non funziona: la passkey apre il wallet solo su `app.dfx.swiss`, non in un’altra app.
 - **Uno di questi wallet:** [Sparrow](https://sparrowwallet.com), [BlueWallet](https://bluewallet.io),
   [Electrum](https://electrum.org) o [Blockstream App](https://blockstream.com/app/). Installarlo solo dal sito
@@ -31,7 +31,8 @@ installata personalmente dalla sua fonte ufficiale. Chi chiede le parole sta ten
    | Passphrase            | nessuna (lasciare vuoto)      |
 
    Alcuni wallet chiamano questo tipo «Native SegWit», «P2WPKH» o «bc1». Se il wallet chiede il tipo di parole,
-   scegliere «BIP39».
+   scegliere «BIP39». Electrum non lo chiede: scegliere «I already have a seed», aprire **Options**, spuntare
+   **BIP39 seed**, poi scegliere «native segwit (p2wpkh)» e mantenere il percorso `m/84'/0'/0'`.
 4. **Verificare il risultato.** Il primo indirizzo di ricezione nell’altro wallet deve essere uguale al primo
    indirizzo Bitcoin che l’app DFX mostra in *Impostazioni → Aprire il wallet al di fuori di DFX*, e il saldo deve
    corrispondere all’ultimo saldo nell’app DFX. Se sono diversi, controllare di nuovo tipo, percorso e passphrase.
@@ -51,8 +52,11 @@ wpkh([fingerprint/84h/0h/0h]xpub…/<0;1>/*)#checksum
 
 Con esso un’altra app vede il saldo e la cronologia, ma **non può spendere nulla**. Si parla di wallet in sola
 lettura (watch-only). Copiare il descrittore o scansionarne il codice QR nell’altra app. Se un’app non accetta
-`<0;1>`, usare i due descrittori singoli (che terminano con `/0/*` e `/1/*`) o lo xpub, che l’app DFX mostra
-anch’essi.
+`<0;1>`, usare i due descrittori singoli (che terminano con `/0/*` e `/1/*`), che l’app DFX mostra anch’essi.
+
+Electrum e BlueWallet richiedono la **chiave pubblica SegWit del conto** (inizia con `zpub`), che l’app DFX mostra
+anch’essa. Non usare con loro lo `xpub` semplice: lo leggerebbero come un vecchio tipo di wallet e mostrerebbero altri
+indirizzi e nessun saldo. Sparrow accetta lo `xpub` se si sceglie Native SegWit.
 
 Il descrittore non è segreto come le parole – nessuno può prendere i fondi con esso – ma rivela tutti gli indirizzi e
 il saldo. Condividerlo solo con app e persone di fiducia.
@@ -60,7 +64,7 @@ il saldo. Condividerlo solo con app e persone di fiducia.
 ## Buono a sapersi
 
 - **Nessuna passphrase.** Il wallet DFX usa le 12 parole senza passphrase BIP39.
-- **Gli ambienti di test** di DFX usano la rete di test Bitcoin: lì la chiave del conto inizia con `tpub` e il
-  percorso è `m/84'/1'/0'`.
+- **Gli ambienti di test** di DFX usano la rete di test Bitcoin: lì la chiave del conto inizia con `tpub` (forma
+  SegWit `vpub`) e il percorso è `m/84'/1'/0'`.
 - **Chi non ha mai annotato le parole** non può aprire il wallet al di fuori di DFX. Esportarle nell’app DFX finché è
   ancora possibile.

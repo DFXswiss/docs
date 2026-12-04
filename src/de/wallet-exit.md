@@ -13,7 +13,7 @@ dich bestehlen.
 ## Was du brauchst
 
 - **Deine 12 Wiederherstellungswörter.** In der DFX-App findest du sie unter
-  *Wallet → Einstellungen → Wiederherstellungsphrase exportieren*. Ohne die Wörter funktioniert diese Anleitung
+  *Einstellungen → Wiederherstellungsphrase exportieren*. Ohne die Wörter funktioniert diese Anleitung
   nicht: Dein Passkey öffnet die Wallet nur auf `app.dfx.swiss`, nicht in einer anderen App.
 - **Eine dieser Wallets:** [Sparrow](https://sparrowwallet.com), [BlueWallet](https://bluewallet.io),
   [Electrum](https://electrum.org) oder [Blockstream App](https://blockstream.com/app/). Installiere sie nur von der
@@ -33,7 +33,8 @@ dich bestehlen.
    | Passphrase        | keine (leer lassen)           |
 
    Manche Wallets nennen den Typ „Native SegWit“, „P2WPKH“ oder „bc1“. Fragt die Wallet nach der Art der Wörter,
-   wähle „BIP39“.
+   wähle „BIP39“. Electrum fragt nicht: Wähle „I already have a seed“, öffne **Options**, setze das Häkchen bei
+   **BIP39 seed**, wähle dann „native segwit (p2wpkh)“ und behalte den Pfad `m/84'/0'/0'`.
 4. **Prüfe das Ergebnis.** Die erste Empfangsadresse in der anderen Wallet muss gleich sein wie die erste
    Bitcoin-Adresse, die die DFX-App unter *Einstellungen → Wallet ausserhalb von DFX öffnen* zeigt, und der Saldo
    muss dem letzten Saldo in der DFX-App entsprechen. Weichen sie ab, prüfe Typ, Pfad und Passphrase noch einmal.
@@ -53,8 +54,12 @@ wpkh([fingerprint/84h/0h/0h]xpub…/<0;1>/*)#prüfsumme
 
 Damit sieht eine andere App dein Guthaben und deinen Verlauf, kann aber **nichts ausgeben**. Das nennt man eine
 Nur-Ansehen-Wallet (watch-only). Kopiere den Descriptor oder scanne seinen QR-Code in der anderen App. Akzeptiert
-eine App `<0;1>` nicht, nimm die beiden einzelnen Descriptoren (Ende `/0/*` und `/1/*`) oder den xpub, die die
-DFX-App ebenfalls zeigt.
+eine App `<0;1>` nicht, nimm die beiden einzelnen Descriptoren (Ende `/0/*` und `/1/*`), die die DFX-App ebenfalls
+zeigt.
+
+Electrum und BlueWallet brauchen den **öffentlichen SegWit-Kontoschlüssel** (er beginnt mit `zpub`), den die DFX-App
+ebenfalls zeigt. Gib ihnen nicht den einfachen `xpub`: Sie lesen ihn als alten Wallet-Typ und zeigen dann andere
+Adressen und kein Guthaben. Sparrow nimmt den `xpub`, wenn du Native SegWit wählst.
 
 Der Descriptor ist nicht geheim wie deine Wörter – niemand kann damit dein Geld nehmen –, aber er zeigt alle deine
 Adressen und dein Guthaben. Gib ihn nur Apps und Personen, denen du vertraust.
@@ -62,7 +67,7 @@ Adressen und dein Guthaben. Gib ihn nur Apps und Personen, denen du vertraust.
 ## Gut zu wissen
 
 - **Keine Passphrase.** Die DFX-Wallet nutzt die 12 Wörter ohne BIP39-Passphrase.
-- **Testumgebungen** von DFX nutzen das Bitcoin-Testnetz: Dort beginnt der Kontoschlüssel mit `tpub` und der Pfad
-  ist `m/84'/1'/0'`.
+- **Testumgebungen** von DFX nutzen das Bitcoin-Testnetz: Dort beginnt der Kontoschlüssel mit `tpub` (SegWit-Form
+  `vpub`) und der Pfad ist `m/84'/1'/0'`.
 - **Wenn du deine Wörter nie notiert hast,** kannst du die Wallet ausserhalb von DFX nicht öffnen. Exportiere sie in
   der DFX-App, solange du noch kannst.

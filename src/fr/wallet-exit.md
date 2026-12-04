@@ -13,7 +13,7 @@ vos mots cherche à vous voler.
 ## Ce dont vous avez besoin
 
 - **Vos 12 mots de récupération.** Dans l’application DFX, vous les trouvez sous
-  *Wallet → Paramètres → Exporter la phrase de récupération*. Sans les mots, ce guide ne fonctionne pas : votre
+  *Paramètres → Exporter la phrase de récupération*. Sans les mots, ce guide ne fonctionne pas : votre
   passkey n’ouvre le wallet que sur `app.dfx.swiss`, pas dans une autre application.
 - **L’un de ces wallets :** [Sparrow](https://sparrowwallet.com), [BlueWallet](https://bluewallet.io),
   [Electrum](https://electrum.org) ou [Blockstream App](https://blockstream.com/app/). Installez-le uniquement depuis
@@ -33,7 +33,8 @@ vos mots cherche à vous voler.
    | Phrase secrète       | aucune (laisser vide)         |
 
    Certains wallets appellent ce type « Native SegWit », « P2WPKH » ou « bc1 ». Si le wallet demande le type de
-   mots, choisissez « BIP39 ».
+   mots, choisissez « BIP39 ». Electrum ne le demande pas : choisissez « I already have a seed », ouvrez
+   **Options**, cochez **BIP39 seed**, puis choisissez « native segwit (p2wpkh) » et gardez le chemin `m/84'/0'/0'`.
 4. **Vérifiez le résultat.** La première adresse de réception dans l’autre wallet doit être identique à la première
    adresse Bitcoin que l’application DFX affiche sous *Paramètres → Ouvrir votre wallet en dehors de DFX*, et le
    solde doit correspondre au dernier solde de l’application DFX. S’ils diffèrent, vérifiez à nouveau le type, le
@@ -53,8 +54,12 @@ wpkh([fingerprint/84h/0h/0h]xpub…/<0;1>/*)#checksum
 
 Avec lui, une autre application voit votre solde et votre historique, mais **ne peut rien dépenser**. On parle d’un
 wallet en lecture seule (watch-only). Copiez le descripteur ou scannez son code QR dans l’autre application. Si une
-application n’accepte pas `<0;1>`, utilisez les deux descripteurs séparés (se terminant par `/0/*` et `/1/*`) ou le
-xpub, que l’application DFX affiche également.
+application n’accepte pas `<0;1>`, utilisez les deux descripteurs séparés (se terminant par `/0/*` et `/1/*`), que
+l’application DFX affiche également.
+
+Electrum et BlueWallet ont besoin de la **clé publique SegWit du compte** (elle commence par `zpub`), que
+l’application DFX affiche aussi. Ne leur donnez pas le `xpub` simple : ils le liraient comme un ancien type de wallet
+et afficheraient d’autres adresses et aucun solde. Sparrow accepte le `xpub` si vous choisissez Native SegWit.
 
 Le descripteur n’est pas secret comme vos mots – personne ne peut prendre vos fonds avec lui – mais il révèle toutes
 vos adresses et votre solde. Ne le partagez qu’avec des applications et des personnes de confiance.
@@ -63,6 +68,6 @@ vos adresses et votre solde. Ne le partagez qu’avec des applications et des pe
 
 - **Pas de phrase secrète.** Le wallet DFX utilise les 12 mots sans phrase secrète BIP39.
 - **Les environnements de test** de DFX utilisent le réseau de test Bitcoin : la clé du compte y commence par `tpub`
-  et le chemin est `m/84'/1'/0'`.
+  (forme SegWit `vpub`) et le chemin est `m/84'/1'/0'`.
 - **Si vous n’avez jamais noté vos mots,** vous ne pouvez pas ouvrir le wallet en dehors de DFX. Exportez-les dans
   l’application DFX tant que vous le pouvez encore.
