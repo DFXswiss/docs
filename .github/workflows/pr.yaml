@@ -1,0 +1,45 @@
+# Check of every pull request and of every push to develop: the site must build, as the deploy workflows build it.
+# The push run gives the head of develop its Build result, so the release pull request develop -> main (opened by
+# Auto Release PR with GITHUB_TOKEN, which starts no pull_request run) has the required check.
+# Runs on GitHub-hosted runners only. Pull requests from forks get no secret: this job reads none, the token is
+# read-only and nothing is deployed. Keep every run under ten minutes; make a slow job faster instead of raising
+# timeout-minutes.
+
+name: PR check
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+# A new commit of a pull request cancels the older run; every push has a group of its own and is never cancelled.
+concurrency:
+  group: pr-check-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.x"
+          cache: npm
+
+      - name: Install packages
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
