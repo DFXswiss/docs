@@ -1,4 +1,6 @@
-# Check of every pull request: the site must build, as the deploy workflows build it.
+# Check of every pull request and of every push to develop: the site must build, as the deploy workflows build it.
+# The push run gives the head of develop its Build result, so the release pull request develop -> main (opened by
+# Auto Release PR with GITHUB_TOKEN, which starts no pull_request run) has the required check.
 # Runs on GitHub-hosted runners only. Pull requests from forks get no secret: this job reads none, the token is
 # read-only and nothing is deployed. Keep every run under ten minutes; make a slow job faster instead of raising
 # timeout-minutes.
@@ -8,13 +10,16 @@ name: PR check
 on:
   pull_request:
     branches: [develop, main]
+  push:
+    branches: [develop]
 
 permissions:
   contents: read
 
+# A new commit of a pull request cancels the older run; every push has a group of its own and is never cancelled.
 concurrency:
-  group: pr-check-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: pr-check-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:

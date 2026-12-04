@@ -8,7 +8,8 @@ Documents for DFX.swiss
 
 The GitHub Actions workflows run on GitHub-hosted runners only:
 
-- `pr.yaml` (check "Build"): every pull request into `develop` or `main` must build. It reads no secret and deploys
+- `pr.yaml` (check "Build"): every pull request into `develop` or `main` must build. It also runs on every push to
+  `develop`, so the release pull request `develop` -> `main` has the check on its head. It reads no secret and deploys
   nothing.
 - `dev.yaml` / `prd.yaml`: a push to `develop` / `main` (or `workflow_dispatch`) builds the site and deploys it to
   Cloudflare Pages (`dfx-docs-dev` / `dfx-docs-prd`).
