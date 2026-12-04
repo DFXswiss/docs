@@ -13,7 +13,7 @@ vos mots cherche à vous voler.
 ## Ce dont vous avez besoin
 
 - **Vos 12 mots de récupération.** Dans l’application DFX, vous les trouvez sous
-  *Paramètres → Exporter la phrase de récupération*. Sans les mots, ce guide ne fonctionne pas : votre
+  *Paramètres → Exporter la phrase de récupération*. Sans les mots, la restauration ne fonctionne pas : votre
   passkey n’ouvre le wallet que sur `app.dfx.swiss`, pas dans une autre application.
 - **L’un de ces wallets :** [Sparrow](https://sparrowwallet.com), [BlueWallet](https://bluewallet.io),
   [Electrum](https://electrum.org) ou [Blockstream App](https://blockstream.com/app/). Installez-le uniquement depuis
@@ -38,9 +38,11 @@ vos mots cherche à vous voler.
    type et le chemin et ne demandent rien. Si le wallet demande le type de
    mots, choisissez « BIP39 ». Electrum ne le demande pas : choisissez « I already have a seed », ouvrez
    **Options**, cochez **BIP39 seed**, puis choisissez « native segwit (p2wpkh) » et gardez le chemin `m/84'/0'/0'`.
-4. **Vérifiez le résultat.** La première adresse de réception dans l’autre wallet doit être identique à la première
-   adresse Bitcoin que vous avez notée dans l’application DFX (*Paramètres → Ouvrir votre wallet en dehors de DFX*), et le
-   solde doit correspondre au dernier solde de l’application DFX. S’ils diffèrent, vérifiez à nouveau le type, le
+4. **Vérifiez le résultat.** La première adresse de la liste d’adresses de l’autre wallet (dans Sparrow et Electrum
+   l’onglet *Addresses*) doit être identique à la première adresse Bitcoin que vous avez notée dans l’application
+   DFX (*Paramètres → Ouvrir votre wallet en dehors de DFX*), et le solde doit correspondre au dernier solde de
+   l’application DFX. L’écran de réception de l’autre wallet peut afficher une adresse ultérieure, inutilisée ;
+   c’est normal. S’ils diffèrent, vérifiez à nouveau le type, le
    chemin et la phrase secrète. N’envoyez pas de fonds avant que les deux correspondent.
 5. **Ethereum et réseaux EVM (seulement si votre wallet DFX les utilise) :** importez les mêmes 12 mots dans
    [MetaMask](https://metamask.io). MetaMask utilise le chemin `m/44'/60'/0'/0/i`, le même que le wallet DFX ; le
@@ -72,7 +74,7 @@ vos adresses et votre solde. Ne le partagez qu’avec des applications et des pe
 ## Bon à savoir
 
 - **Pas de phrase secrète.** Le wallet DFX utilise les 12 mots sans phrase secrète BIP39.
-- **Les environnements de test** de DFX utilisent le réseau de test Bitcoin : la clé du compte y commence par `tpub`
+- **Les environnements de test** de DFX utilisent des réseaux de test Bitcoin (testnet4, regtest) : la clé du compte y commence par `tpub`
   (forme SegWit `vpub`) et le chemin est `m/84'/1'/0'`.
 - **Si vous n’avez jamais noté vos mots,** vous ne pouvez pas ouvrir le wallet en dehors de DFX. Exportez-les dans
   l’application DFX tant que vous le pouvez encore.

@@ -13,7 +13,7 @@ dich bestehlen.
 ## Was du brauchst
 
 - **Deine 12 Wiederherstellungswörter.** In der DFX-App findest du sie unter
-  *Einstellungen → Wiederherstellungsphrase exportieren*. Ohne die Wörter funktioniert diese Anleitung
+  *Einstellungen → Wiederherstellungsphrase exportieren*. Ohne die Wörter funktioniert die Wiederherstellung
   nicht: Dein Passkey öffnet die Wallet nur auf `app.dfx.swiss`, nicht in einer anderen App.
 - **Eine dieser Wallets:** [Sparrow](https://sparrowwallet.com), [BlueWallet](https://bluewallet.io),
   [Electrum](https://electrum.org) oder [Blockstream App](https://blockstream.com/app/). Installiere sie nur von der
@@ -38,9 +38,10 @@ dich bestehlen.
    fragen gar nicht. Fragt die Wallet nach der Art der Wörter,
    wähle „BIP39“. Electrum fragt nicht: Wähle „I already have a seed“, öffne **Options**, setze das Häkchen bei
    **BIP39 seed**, wähle dann „native segwit (p2wpkh)“ und behalte den Pfad `m/84'/0'/0'`.
-4. **Prüfe das Ergebnis.** Die erste Empfangsadresse in der anderen Wallet muss gleich sein wie die erste
-   Bitcoin-Adresse, die du aus der DFX-App notiert hast (*Einstellungen → Wallet ausserhalb von DFX öffnen*), und der Saldo
-   muss dem letzten Saldo in der DFX-App entsprechen. Weichen sie ab, prüfe Typ, Pfad und Passphrase noch einmal.
+4. **Prüfe das Ergebnis.** Die erste Adresse in der Adressliste der anderen Wallet (in Sparrow und Electrum der
+   Reiter *Addresses*) muss gleich sein wie die erste Bitcoin-Adresse, die du aus der DFX-App notiert hast
+   (*Einstellungen → Wallet ausserhalb von DFX öffnen*), und der Saldo muss dem letzten Saldo in der DFX-App
+   entsprechen. Die Empfangsseite der anderen Wallet kann eine spätere, unbenutzte Adresse zeigen; das ist normal. Weichen sie ab, prüfe Typ, Pfad und Passphrase noch einmal.
    Sende kein Geld, bevor beides übereinstimmt.
 5. **Ethereum und EVM-Netzwerke (nur wenn deine DFX-Wallet sie nutzt):** Importiere dieselben 12 Wörter in
    [MetaMask](https://metamask.io). MetaMask nutzt den Pfad `m/44'/60'/0'/0/i`, denselben wie die DFX-Wallet; das
@@ -71,7 +72,7 @@ Adressen und dein Guthaben. Gib ihn nur Apps und Personen, denen du vertraust.
 ## Gut zu wissen
 
 - **Keine Passphrase.** Die DFX-Wallet nutzt die 12 Wörter ohne BIP39-Passphrase.
-- **Testumgebungen** von DFX nutzen das Bitcoin-Testnetz: Dort beginnt der Kontoschlüssel mit `tpub` (SegWit-Form
+- **Testumgebungen** von DFX nutzen Bitcoin-Testnetze (testnet4, regtest): Dort beginnt der Kontoschlüssel mit `tpub` (SegWit-Form
   `vpub`) und der Pfad ist `m/84'/1'/0'`.
 - **Wenn du deine Wörter nie notiert hast,** kannst du die Wallet ausserhalb von DFX nicht öffnen. Exportiere sie in
   der DFX-App, solange du noch kannst.

@@ -12,7 +12,7 @@ installata personalmente dalla sua fonte ufficiale. Chi chiede le parole sta ten
 ## Cosa serve
 
 - **Le 12 parole di recupero.** Nell’app DFX si trovano in *Impostazioni → Esportare la frase di recupero*.
-  Senza le parole questa guida non funziona: la passkey apre il wallet solo su `app.dfx.swiss`, non in un’altra app.
+  Senza le parole il ripristino non funziona: la passkey apre il wallet solo su `app.dfx.swiss`, non in un’altra app.
 - **Uno di questi wallet:** [Sparrow](https://sparrowwallet.com), [BlueWallet](https://bluewallet.io),
   [Electrum](https://electrum.org) o [Blockstream App](https://blockstream.com/app/). Installarlo solo dal sito
   ufficiale o dallo store ufficiale.
@@ -36,9 +36,10 @@ installata personalmente dalla sua fonte ufficiale. Chi chiede le parole sta ten
    non chiedono nulla. Se il wallet chiede il tipo di parole,
    scegliere «BIP39». Electrum non lo chiede: scegliere «I already have a seed», aprire **Options**, spuntare
    **BIP39 seed**, poi scegliere «native segwit (p2wpkh)» e mantenere il percorso `m/84'/0'/0'`.
-4. **Verificare il risultato.** Il primo indirizzo di ricezione nell’altro wallet deve essere uguale al primo
-   indirizzo Bitcoin annotato dall’app DFX (*Impostazioni → Aprire il wallet al di fuori di DFX*), e il saldo deve
-   corrispondere all’ultimo saldo nell’app DFX. Se sono diversi, controllare di nuovo tipo, percorso e passphrase.
+4. **Verificare il risultato.** Il primo indirizzo nell’elenco degli indirizzi dell’altro wallet (in Sparrow ed
+   Electrum la scheda *Addresses*) deve essere uguale al primo indirizzo Bitcoin annotato dall’app DFX
+   (*Impostazioni → Aprire il wallet al di fuori di DFX*), e il saldo deve corrispondere all’ultimo saldo nell’app
+   DFX. La schermata di ricezione dell’altro wallet può mostrare un indirizzo successivo, non usato; è normale. Se sono diversi, controllare di nuovo tipo, percorso e passphrase.
    Non inviare fondi prima che entrambi corrispondano.
 5. **Ethereum e reti EVM (solo se il wallet DFX le usa):** importare le stesse 12 parole in
    [MetaMask](https://metamask.io). MetaMask usa il percorso `m/44'/60'/0'/0/i`, lo stesso del wallet DFX; il primo
@@ -68,7 +69,7 @@ il saldo. Condividerlo solo con app e persone di fiducia.
 ## Buono a sapersi
 
 - **Nessuna passphrase.** Il wallet DFX usa le 12 parole senza passphrase BIP39.
-- **Gli ambienti di test** di DFX usano la rete di test Bitcoin: lì la chiave del conto inizia con `tpub` (forma
+- **Gli ambienti di test** di DFX usano reti di test Bitcoin (testnet4, regtest): lì la chiave del conto inizia con `tpub` (forma
   SegWit `vpub`) e il percorso è `m/84'/1'/0'`.
 - **Chi non ha mai annotato le parole** non può aprire il wallet al di fuori di DFX. Esportarle nell’app DFX finché è
   ancora possibile.
