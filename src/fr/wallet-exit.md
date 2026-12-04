@@ -36,12 +36,15 @@ vos mots cherche à vous voler.
 
    Certains wallets appellent ce type « Native SegWit », « P2WPKH » ou « bc1 » ; certains choisissent eux-mêmes le
    type et le chemin et ne demandent rien. Si le wallet demande le type de
-   mots, choisissez « BIP39 ». Electrum ne le demande pas : choisissez « I already have a seed », ouvrez
-   **Options**, cochez **BIP39 seed**, puis choisissez « native segwit (p2wpkh) » et gardez le chemin `m/84'/0'/0'`.
-4. **Vérifiez le résultat.** La première adresse de la liste d’adresses de l’autre wallet (dans Sparrow et Electrum
-   l’onglet *Addresses*) doit être identique à la première adresse Bitcoin que vous avez notée dans l’application
-   DFX (*Paramètres → Ouvrir votre wallet en dehors de DFX*), et le solde doit correspondre au dernier solde de
-   l’application DFX. Si les premières adresses ou les soldes diffèrent, vérifiez à nouveau le type, le chemin et la
+   mots, choisissez « BIP39 ». Electrum ne le demande pas : choisissez « Standard wallet », puis « I already have a
+   seed », ouvrez **Options**, cochez **BIP39 seed**, puis choisissez « native segwit (p2wpkh) » et gardez le chemin
+   `m/84'/0'/0'` (Electrum l’écrit `m/84h/0h/0h` ; `h` et `'` signifient la même chose).
+4. **Vérifiez le résultat.** La première adresse de la liste d’adresses de l’autre wallet (dans Sparrow l’onglet
+   *Addresses* ; dans Electrum activez d’abord *View → Show Addresses*, puis l’onglet *Addresses*) doit être
+   identique à la première adresse Bitcoin que vous avez notée dans l’application DFX (*Paramètres → Ouvrir votre
+   wallet en dehors de DFX*), et le solde doit correspondre au dernier solde de l’application DFX. Si vous n’avez
+   pas pu noter l’adresse, une adresse sur laquelle vous avez déjà reçu des bitcoins doit figurer dans cette liste.
+   Si les premières adresses ou les soldes diffèrent, vérifiez à nouveau le type, le chemin et la
    phrase secrète. N’envoyez pas de fonds avant que les deux correspondent. L’écran de réception de l’autre wallet
    peut afficher une adresse ultérieure, inutilisée ; c’est normal.
 5. **Ethereum et réseaux EVM (seulement si votre wallet DFX les utilise) :** importez les mêmes 12 mots dans

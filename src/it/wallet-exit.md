@@ -34,12 +34,14 @@ installata personalmente dalla sua fonte ufficiale. Chi chiede le parole sta ten
 
    Alcuni wallet chiamano questo tipo «Native SegWit», «P2WPKH» o «bc1»; alcuni scelgono da soli tipo e percorso e
    non chiedono nulla. Se il wallet chiede il tipo di parole,
-   scegliere «BIP39». Electrum non lo chiede: scegliere «I already have a seed», aprire **Options**, spuntare
-   **BIP39 seed**, poi scegliere «native segwit (p2wpkh)» e mantenere il percorso `m/84'/0'/0'`.
-4. **Verificare il risultato.** Il primo indirizzo nell’elenco degli indirizzi dell’altro wallet (in Sparrow ed
-   Electrum la scheda *Addresses*) deve essere uguale al primo indirizzo Bitcoin annotato dall’app DFX
-   (*Impostazioni → Aprire il wallet al di fuori di DFX*), e il saldo deve corrispondere all’ultimo saldo nell’app
-   DFX. Se i primi indirizzi o i saldi sono diversi, controllare di nuovo tipo, percorso e passphrase. Non inviare
+   scegliere «BIP39». Electrum non lo chiede: scegliere «Standard wallet», poi «I already have a seed», aprire
+   **Options**, spuntare **BIP39 seed**, poi scegliere «native segwit (p2wpkh)» e mantenere il percorso
+   `m/84'/0'/0'` (Electrum lo scrive `m/84h/0h/0h`; `h` e `'` significano lo stesso).
+4. **Verificare il risultato.** Il primo indirizzo nell’elenco degli indirizzi dell’altro wallet (in Sparrow la
+   scheda *Addresses*; in Electrum attivare prima *View → Show Addresses*, poi la scheda *Addresses*) deve essere
+   uguale al primo indirizzo Bitcoin annotato dall’app DFX (*Impostazioni → Aprire il wallet al di fuori di DFX*),
+   e il saldo deve corrispondere all’ultimo saldo nell’app DFX. Se non è stato possibile annotare l’indirizzo, un
+   indirizzo su cui si sono già ricevuti bitcoin deve comparire in quell’elenco. Se i primi indirizzi o i saldi sono diversi, controllare di nuovo tipo, percorso e passphrase. Non inviare
    fondi prima che entrambi corrispondano. La schermata di ricezione dell’altro wallet può mostrare un indirizzo
    successivo, non usato; è normale.
 5. **Ethereum e reti EVM (solo se il wallet DFX le usa):** importare le stesse 12 parole in

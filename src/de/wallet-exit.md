@@ -36,12 +36,14 @@ dich bestehlen.
 
    Manche Wallets nennen den Typ „Native SegWit“, „P2WPKH“ oder „bc1“; manche wählen Typ und Pfad selbst und
    fragen gar nicht. Fragt die Wallet nach der Art der Wörter,
-   wähle „BIP39“. Electrum fragt nicht: Wähle „I already have a seed“, öffne **Options**, setze das Häkchen bei
-   **BIP39 seed**, wähle dann „native segwit (p2wpkh)“ und behalte den Pfad `m/84'/0'/0'`.
-4. **Prüfe das Ergebnis.** Die erste Adresse in der Adressliste der anderen Wallet (in Sparrow und Electrum der
-   Reiter *Addresses*) muss gleich sein wie die erste Bitcoin-Adresse, die du aus der DFX-App notiert hast
-   (*Einstellungen → Wallet ausserhalb von DFX öffnen*), und der Saldo muss dem letzten Saldo in der DFX-App
-   entsprechen. Weichen die ersten Adressen oder die Saldi ab, prüfe Typ, Pfad und Passphrase noch einmal. Sende
+   wähle „BIP39“. Electrum fragt nicht: Wähle „Standard wallet“, dann „I already have a seed“, öffne **Options**,
+   setze das Häkchen bei **BIP39 seed**, wähle dann „native segwit (p2wpkh)“ und behalte den Pfad `m/84'/0'/0'`
+   (Electrum schreibt ihn `m/84h/0h/0h`; `h` und `'` bedeuten dasselbe).
+4. **Prüfe das Ergebnis.** Die erste Adresse in der Adressliste der anderen Wallet (in Sparrow der Reiter
+   *Addresses*; in Electrum zuerst *View → Show Addresses* einschalten, dann der Reiter *Addresses*) muss gleich
+   sein wie die erste Bitcoin-Adresse, die du aus der DFX-App notiert hast (*Einstellungen → Wallet ausserhalb von
+   DFX öffnen*), und der Saldo muss dem letzten Saldo in der DFX-App entsprechen. Konntest du die Adresse nicht
+   notieren, muss eine Adresse, auf die du schon einmal Bitcoin empfangen hast, in dieser Liste stehen. Weichen die ersten Adressen oder die Saldi ab, prüfe Typ, Pfad und Passphrase noch einmal. Sende
    kein Geld, bevor beides übereinstimmt. Die Empfangsseite der anderen Wallet kann eine spätere, unbenutzte
    Adresse zeigen; das ist normal.
 5. **Ethereum und EVM-Netzwerke (nur wenn deine DFX-Wallet sie nutzt):** Importiere dieselben 12 Wörter in
