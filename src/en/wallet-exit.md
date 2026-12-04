@@ -20,10 +20,12 @@ you installed yourself from its official source. Anyone who asks you for your wo
 
 ## Step by step
 
-1. **Have your 12 words ready.** Write them on paper; do not store them as a photo or in a cloud.
+1. **Have your 12 words ready.** Write them on paper; do not store them as a photo or in a cloud. While the DFX
+   app still works, also note the first Bitcoin address it shows under *Settings → Open your wallet outside DFX*;
+   you use it in step 4.
 2. **Install one of the wallets above.**
-3. **Restore the wallet.** Choose the option to restore or import an existing wallet, enter the 12 words in their
-   order and choose these settings:
+3. **Restore the wallet.** Choose the option to restore or import an existing wallet and enter the 12 words in
+   their order. Where the wallet asks for them, choose these settings:
 
    | Setting           | Value                     |
    | ----------------- | ------------------------- |
@@ -31,12 +33,12 @@ you installed yourself from its official source. Anyone who asks you for your wo
    | Derivation path   | `m/84'/0'/0'`             |
    | Passphrase        | none (leave empty)        |
 
-   Some wallets name the type "Native SegWit", "P2WPKH" or "bc1". If the wallet asks for a seed type, choose
-   "BIP39". Electrum does not ask: choose "I already have a seed", open **Options**, tick **BIP39 seed**, then
+   Some wallets name the type "Native SegWit", "P2WPKH" or "bc1"; some choose it and the path by themselves and
+   ask for nothing. If the wallet asks for a seed type, choose "BIP39". Electrum does not ask: choose "I already have a seed", open **Options**, tick **BIP39 seed**, then
    choose "native segwit (p2wpkh)" and keep the path `m/84'/0'/0'`.
 4. **Check the result.** The first receive address in the other wallet must be the same as the first Bitcoin
-   address the DFX app shows under *Settings → Open your wallet outside DFX*, and the balance must match the last
-   balance in the DFX app. If they differ, check the type, the path and the passphrase again. Do not send funds
+   address you noted from the DFX app (*Settings → Open your wallet outside DFX*), and the balance must match the
+   last balance in the DFX app. If they differ, check the type, the path and the passphrase again. Do not send funds
    before both match.
 5. **Ethereum and EVM networks (only if your DFX wallet uses them):** import the same 12 words into
    [MetaMask](https://metamask.io). MetaMask uses the path `m/44'/60'/0'/0/i`, the same as the DFX wallet, so the
@@ -55,9 +57,10 @@ With it, another app can show your balance and history, but it **cannot spend an
 watch-only wallet. Copy the descriptor or scan its QR code in the other app. If an app does not accept `<0;1>`,
 use the two single descriptors (ending in `/0/*` and `/1/*`), which the DFX app shows as well.
 
-Electrum and BlueWallet need the **SegWit account public key** (it starts with `zpub`), which the DFX app also
-shows. Do not give them the plain `xpub`: they would read it as an old wallet type and show other addresses and no
-balance. Sparrow accepts the `xpub` when you choose Native SegWit.
+Many wallets, for example Electrum and BlueWallet, need the **SegWit account public key** (it starts with `zpub`),
+which the DFX app also shows. Do not give them the plain `xpub`: they would read it as an old wallet type and show
+other addresses and no balance. Sparrow accepts the `xpub` when you choose Native SegWit. Whatever you use, check
+that the other app shows the same first address as the DFX app.
 
 The descriptor is not secret in the sense of your words – nobody can take your funds with it – but it reveals
 all your addresses and your balance. Share it only with apps and people you trust.

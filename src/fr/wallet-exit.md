@@ -21,10 +21,12 @@ vos mots cherche à vous voler.
 
 ## Étape par étape
 
-1. **Préparez vos 12 mots.** Écrivez-les sur papier ; ne les enregistrez pas en photo ni dans un cloud.
+1. **Préparez vos 12 mots.** Écrivez-les sur papier ; ne les enregistrez pas en photo ni dans un cloud. Tant que
+   l’application DFX fonctionne, notez aussi la première adresse Bitcoin qu’elle affiche sous
+   *Paramètres → Ouvrir votre wallet en dehors de DFX* ; vous en aurez besoin à l’étape 4.
 2. **Installez l’un des wallets ci-dessus.**
-3. **Restaurez le wallet.** Choisissez l’option pour restaurer ou importer un wallet existant, saisissez les 12 mots
-   dans leur ordre et choisissez ces réglages :
+3. **Restaurez le wallet.** Choisissez l’option pour restaurer ou importer un wallet existant et saisissez les 12
+   mots dans leur ordre. Si le wallet les demande, choisissez ces réglages :
 
    | Réglage              | Valeur                        |
    | -------------------- | ----------------------------- |
@@ -32,11 +34,12 @@ vos mots cherche à vous voler.
    | Chemin de dérivation | `m/84'/0'/0'`                 |
    | Phrase secrète       | aucune (laisser vide)         |
 
-   Certains wallets appellent ce type « Native SegWit », « P2WPKH » ou « bc1 ». Si le wallet demande le type de
+   Certains wallets appellent ce type « Native SegWit », « P2WPKH » ou « bc1 » ; certains choisissent eux-mêmes le
+   type et le chemin et ne demandent rien. Si le wallet demande le type de
    mots, choisissez « BIP39 ». Electrum ne le demande pas : choisissez « I already have a seed », ouvrez
    **Options**, cochez **BIP39 seed**, puis choisissez « native segwit (p2wpkh) » et gardez le chemin `m/84'/0'/0'`.
 4. **Vérifiez le résultat.** La première adresse de réception dans l’autre wallet doit être identique à la première
-   adresse Bitcoin que l’application DFX affiche sous *Paramètres → Ouvrir votre wallet en dehors de DFX*, et le
+   adresse Bitcoin que vous avez notée dans l’application DFX (*Paramètres → Ouvrir votre wallet en dehors de DFX*), et le
    solde doit correspondre au dernier solde de l’application DFX. S’ils diffèrent, vérifiez à nouveau le type, le
    chemin et la phrase secrète. N’envoyez pas de fonds avant que les deux correspondent.
 5. **Ethereum et réseaux EVM (seulement si votre wallet DFX les utilise) :** importez les mêmes 12 mots dans
@@ -57,9 +60,11 @@ wallet en lecture seule (watch-only). Copiez le descripteur ou scannez son code 
 application n’accepte pas `<0;1>`, utilisez les deux descripteurs séparés (se terminant par `/0/*` et `/1/*`), que
 l’application DFX affiche également.
 
-Electrum et BlueWallet ont besoin de la **clé publique SegWit du compte** (elle commence par `zpub`), que
-l’application DFX affiche aussi. Ne leur donnez pas le `xpub` simple : ils le liraient comme un ancien type de wallet
-et afficheraient d’autres adresses et aucun solde. Sparrow accepte le `xpub` si vous choisissez Native SegWit.
+Beaucoup de wallets, par exemple Electrum et BlueWallet, ont besoin de la **clé publique SegWit du compte** (elle
+commence par `zpub`), que l’application DFX affiche aussi. Ne leur donnez pas le `xpub` simple : ils le liraient comme
+un ancien type de wallet et afficheraient d’autres adresses et aucun solde. Sparrow accepte le `xpub` si vous
+choisissez Native SegWit. Dans tous les cas, vérifiez que l’autre application affiche la même première adresse que
+l’application DFX.
 
 Le descripteur n’est pas secret comme vos mots – personne ne peut prendre vos fonds avec lui – mais il révèle toutes
 vos adresses et votre solde. Ne le partagez qu’avec des applications et des personnes de confiance.

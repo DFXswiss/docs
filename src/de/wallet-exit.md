@@ -22,9 +22,11 @@ dich bestehlen.
 ## Schritt für Schritt
 
 1. **Leg deine 12 Wörter bereit.** Schreib sie auf Papier; speichere sie nicht als Foto oder in einer Cloud.
+   Solange die DFX-App noch funktioniert, notiere dir auch die erste Bitcoin-Adresse, die sie unter
+   *Einstellungen → Wallet ausserhalb von DFX öffnen* zeigt; du brauchst sie in Schritt 4.
 2. **Installiere eine der Wallets oben.**
 3. **Stell die Wallet wieder her.** Wähle die Option, eine bestehende Wallet wiederherzustellen oder zu importieren,
-   gib die 12 Wörter in ihrer Reihenfolge ein und wähle diese Einstellungen:
+   und gib die 12 Wörter in ihrer Reihenfolge ein. Wo die Wallet danach fragt, wähle diese Einstellungen:
 
    | Einstellung       | Wert                          |
    | ----------------- | ----------------------------- |
@@ -32,11 +34,12 @@ dich bestehlen.
    | Ableitungspfad    | `m/84'/0'/0'`                 |
    | Passphrase        | keine (leer lassen)           |
 
-   Manche Wallets nennen den Typ „Native SegWit“, „P2WPKH“ oder „bc1“. Fragt die Wallet nach der Art der Wörter,
+   Manche Wallets nennen den Typ „Native SegWit“, „P2WPKH“ oder „bc1“; manche wählen Typ und Pfad selbst und
+   fragen gar nicht. Fragt die Wallet nach der Art der Wörter,
    wähle „BIP39“. Electrum fragt nicht: Wähle „I already have a seed“, öffne **Options**, setze das Häkchen bei
    **BIP39 seed**, wähle dann „native segwit (p2wpkh)“ und behalte den Pfad `m/84'/0'/0'`.
 4. **Prüfe das Ergebnis.** Die erste Empfangsadresse in der anderen Wallet muss gleich sein wie die erste
-   Bitcoin-Adresse, die die DFX-App unter *Einstellungen → Wallet ausserhalb von DFX öffnen* zeigt, und der Saldo
+   Bitcoin-Adresse, die du aus der DFX-App notiert hast (*Einstellungen → Wallet ausserhalb von DFX öffnen*), und der Saldo
    muss dem letzten Saldo in der DFX-App entsprechen. Weichen sie ab, prüfe Typ, Pfad und Passphrase noch einmal.
    Sende kein Geld, bevor beides übereinstimmt.
 5. **Ethereum und EVM-Netzwerke (nur wenn deine DFX-Wallet sie nutzt):** Importiere dieselben 12 Wörter in
@@ -57,9 +60,10 @@ Nur-Ansehen-Wallet (watch-only). Kopiere den Descriptor oder scanne seinen QR-Co
 eine App `<0;1>` nicht, nimm die beiden einzelnen Descriptoren (Ende `/0/*` und `/1/*`), die die DFX-App ebenfalls
 zeigt.
 
-Electrum und BlueWallet brauchen den **öffentlichen SegWit-Kontoschlüssel** (er beginnt mit `zpub`), den die DFX-App
-ebenfalls zeigt. Gib ihnen nicht den einfachen `xpub`: Sie lesen ihn als alten Wallet-Typ und zeigen dann andere
-Adressen und kein Guthaben. Sparrow nimmt den `xpub`, wenn du Native SegWit wählst.
+Viele Wallets, zum Beispiel Electrum und BlueWallet, brauchen den **öffentlichen SegWit-Kontoschlüssel** (er beginnt
+mit `zpub`), den die DFX-App ebenfalls zeigt. Gib ihnen nicht den einfachen `xpub`: Sie lesen ihn als alten
+Wallet-Typ und zeigen dann andere Adressen und kein Guthaben. Sparrow nimmt den `xpub`, wenn du Native SegWit wählst.
+Was du auch nimmst: Prüfe, dass die andere App dieselbe erste Adresse zeigt wie die DFX-App.
 
 Der Descriptor ist nicht geheim wie deine Wörter – niemand kann damit dein Geld nehmen –, aber er zeigt alle deine
 Adressen und dein Guthaben. Gib ihn nur Apps und Personen, denen du vertraust.
