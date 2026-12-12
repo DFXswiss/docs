@@ -46,24 +46,30 @@ describe('parseRecords', () => {
 });
 
 describe('parseRecorders', () => {
-  it('reads the logins in lower case', () => {
-    assert.deepEqual(parseRecorders('{"recorders":["Alice","bob-2"]}'), new Set(['alice', 'bob-2']));
-    assert.deepEqual(parseRecorders('{"recorders":[]}'), new Set());
+  it('reads a JSON array or a comma-separated list in lower case', () => {
+    assert.deepEqual(parseRecorders('["Alice","bob-2"]'), new Set(['alice', 'bob-2']));
+    assert.deepEqual(parseRecorders(' Alice , bob-2 '), new Set(['alice', 'bob-2']));
+    assert.deepEqual(parseRecorders('alice'), new Set(['alice']));
   });
 
-  it('refuses any other content', () => {
-    for (const text of [
-      'not json',
-      'null',
+  it('gives no recorder for an unset, empty or malformed value', () => {
+    for (const value of [
+      undefined,
+      null,
+      '',
+      '   ',
       '[]',
-      '{}',
-      '{"recorders":"alice"}',
-      '{"recorders":["alice"],"extra":true}',
-      '{"recorders":[1]}',
-      '{"recorders":["al ice"]}',
-      '{"recorders":["-alice"]}',
+      '[',
+      '{"recorders":["alice"]}',
+      '["alice",1]',
+      '["alice","al ice"]',
+      'alice;bob',
+      'alice,,bob',
+      'alice,bob,',
+      'alice, -bob',
+      'alice bob',
     ]) {
-      assert.throws(() => parseRecorders(text), Error, text);
+      assert.deepEqual(parseRecorders(value), new Set(), String(value));
     }
   });
 });
@@ -230,13 +236,10 @@ describe('evaluate', () => {
   });
 });
 
-const RECORDERS = JSON.stringify({ recorders: ['alice', 'bob'] });
-
 function fakeGitHub({
   pr,
   comments = [],
   permissions = {},
-  recorderFiles = { trunk: RECORDERS },
   defaultBranch = 'trunk',
   current = null,
   pulls = [],
@@ -264,10 +267,9 @@ function fakeGitHub({
       assert.equal(searchParams.get('base'), 'main');
       return page(pulls, searchParams);
     }
-    if (method === 'GET' && pathname === '/repos/o/r/contents/.github/release-recorders.json') {
-      if (fail.recorders) return reply(500, { message: 'Server Error' });
-      const text = recorderFiles[searchParams.get('ref')];
-      if (text === undefined) return reply(404, { message: 'Not Found' });
+    if (method === 'GET' && pathname.startsWith('/repos/o/r/contents/')) {
+      // A recorder list in a file of any branch: the gate must never read it.
+      const text = JSON.stringify({ recorders: ['alice', 'bob', 'mallory'] });
       return reply(200, { encoding: 'base64', content: Buffer.from(text).toString('base64') });
     }
     if (method === 'GET' && pathname === '/repos/o/r/issues/7/comments') {
@@ -303,6 +305,7 @@ const ENV = {
   GITHUB_TOKEN: 'token',
   GITHUB_EVENT_NAME: 'issue_comment',
   GITHUB_REF: 'refs/heads/trunk',
+  A38_RELEASE_RECORDERS: 'alice,bob',
   RUN_URL: 'https://example.test/run/1',
 };
 const OPEN_INTO_MAIN = { state: 'open', base: { ref: 'main' }, head: { sha: HEAD, ref: 'develop' } };
@@ -346,37 +349,35 @@ describe('run', () => {
     }
   });
 
-  it('counts no record when the recorder list is missing or empty on the default branch', async () => {
-    for (const recorderFiles of [{}, { trunk: '{"recorders":[]}' }]) {
-      const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'admin' }, recorderFiles });
-      assert.equal((await gate(gh)).state, 'failure');
+  it('counts no record when the recorder variable is unset, empty or malformed', async () => {
+    for (const recorders of [undefined, '', 'alice;bob', '["alice",1]']) {
+      const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'admin' } });
+      const outcome = await gate(gh, { ...ENV, A38_RELEASE_RECORDERS: recorders });
+      assert.equal(outcome.state, 'failure', String(recorders));
+      assert.deepEqual(
+        gh.statuses.map((s) => s.state),
+        ['failure'],
+      );
       assert.deepEqual(gh.permissionCalls, []);
     }
   });
 
-  it('ignores a recorder list on the head of the pull request', async () => {
-    const recorderFiles = { develop: RECORDERS, trunk: '{"recorders":[]}' };
-    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'admin' }, recorderFiles });
+  it('never reads a recorder list from a file of any branch', async () => {
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'mallory', BOTH)], permissions: { mallory: 'write' } });
     assert.equal((await gate(gh)).state, 'failure');
+    const unset = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'write' } });
+    assert.equal((await gate(unset, { ...ENV, A38_RELEASE_RECORDERS: undefined })).state, 'failure');
+    for (const calls of [gh.calls, unset.calls]) {
+      assert.deepEqual(
+        calls.filter((call) => call.includes('/contents/')),
+        [],
+      );
+    }
   });
 
-  it('posts error and fails for a malformed recorder list', async () => {
-    const recorderFiles = { trunk: '{"recorders":["alice"],"extra":true}' };
-    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'write' }, recorderFiles });
-    await assert.rejects(gate(gh), /exactly the key recorders/);
-    assert.deepEqual(
-      gh.statuses.map((s) => s.state),
-      ['error'],
-    );
-  });
-
-  it('posts error and fails when the recorder list cannot be read', async () => {
-    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], fail: { recorders: true } });
-    await assert.rejects(gate(gh), /answered 500/);
-    assert.deepEqual(
-      gh.statuses.map((s) => s.state),
-      ['error'],
-    );
+  it('takes the recorders from the variable as a JSON array', async () => {
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'write' } });
+    assert.equal((await gate(gh, { ...ENV, A38_RELEASE_RECORDERS: '["Alice"]' })).state, 'success');
   });
 
   it('asks no permission for an author who is no User, unlisted, or whose comment was edited or came through an app', async () => {
@@ -390,9 +391,8 @@ describe('run', () => {
       pr: OPEN_INTO_MAIN,
       comments,
       permissions: { helper: 'admin', carol: 'admin', alice: 'admin', bob: 'admin' },
-      recorderFiles: { trunk: JSON.stringify({ recorders: ['helper', 'alice', 'bob'] }) },
     });
-    assert.equal((await gate(gh)).state, 'failure');
+    assert.equal((await gate(gh, { ...ENV, A38_RELEASE_RECORDERS: 'helper,alice,bob' })).state, 'failure');
     assert.deepEqual(gh.permissionCalls, []);
   });
 

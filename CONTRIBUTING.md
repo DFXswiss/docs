@@ -40,11 +40,10 @@ keys, on one line):
 ```
 
 - A record counts only when its comment's author is of type `User` (no bot, app, organization or mannequin), is listed
-  in `.github/release-recorders.json` (`{"recorders": ["<login>", ...]}`) as it is on the default branch, and has
-  write, maintain or admin access; and the comment was never edited (`updated_at` equals `created_at`) and was not
-  posted through a GitHub App. The gate reads the list through the API from the default branch, so a list changed on
-  a pull request's head does not count before it is merged. A missing or empty list lets no record count; the list
-  ships empty and the owner fills it.
+  in the Actions repository variable `A38_RELEASE_RECORDERS` (a JSON array of logins or a comma-separated list), and
+  has write, maintain or admin access; and the comment was never edited (`updated_at` equals `created_at`) and was not
+  posted through a GitHub App. Only administrators change the variable; no file of any branch can name a recorder. An
+  unset, empty or malformed variable lets no record count.
 - An edited comment, or one posted through a GitHub App, that holds a record for the head fails that kind, whoever
   wrote it (`edited record - post a new record comment`): it never lets an older `pass` count again, and only a newer
   unedited record replaces it. To correct a record, post a new comment; a maintainer removes an edited record comment
@@ -53,7 +52,7 @@ keys, on one line):
   comment with both `pass` and `fail` of one kind counts as `fail`. Records of another head and malformed records do
   not count.
 - The status is evaluated again on every event of the release pull request, on every created, edited or deleted
-  comment that carries a record, every 15 minutes for every open pull request into `main` (so a later `fail` record, a
+  comment that carries a record or carried one before an edit, every 15 minutes for every open pull request into `main` (so a later `fail` record, a
   deleted record or a changed recorder list withdraws a success without a comment event), and by hand on the default
   branch (`gh workflow run release-gate.yml --ref <default branch> -f pr=<number>`; a dispatch on another branch is
   refused). Every trigger evaluates a pull request in one concurrency group, keyed by its number. A head that no run
@@ -67,4 +66,8 @@ keys, on one line):
   pull request through the API as data; a comment, scheduled or dispatched run uses the gate code of the default
   branch. It is independent of `a38-pr-event.yml` and the A38 guard, whose scope
   (`main` excluded) is unchanged.
-- The gate is a required status check of `main` set by the administrators.
+- The status alone can be forged: any account that can push a branch can add a workflow there that posts
+  `Release gate (main)` with the source GitHub Actions. The administrators therefore set, all required: the status
+  check `Release gate (main)` on `main` with the expected source GitHub Actions; the ruleset "Require workflows to
+  pass" on `main`, pinned to `.github/workflows/release-gate.yml` on the default branch; and the variable
+  `A38_RELEASE_RECORDERS`. Where that ruleset is unavailable, the gate does not hold against a forged status.

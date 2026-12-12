@@ -8,11 +8,12 @@
 //   <!-- A38-RELEASE-RECORD:v1 {"kind":"cloudflare-security-review","head":"<40-char sha>","result":"pass"} -->
 //
 // The status is `success` only when, for the current head SHA of the pull request, the newest record of each kind
-// says `pass` and its comment counts: its author is of type User, is listed in .github/release-recorders.json of the
-// DEFAULT branch (read through the API, never from the checkout) and has write, maintain or admin access; the comment
-// was never edited and was not posted through a GitHub App. Everything else (no record, a record of another head, a
-// malformed record, a newer `fail`, a missing or empty recorder list, an unreadable API answer) leaves the status
-// `failure` or `error`, or posts none, which keeps the required check pending: the merge stays blocked.
+// says `pass` and its comment counts: its author is of type User, is listed in the Actions variable
+// A38_RELEASE_RECORDERS (environment; only administrators change it; no file of any branch is read) and has write,
+// maintain or admin access; the comment was never edited and was not posted through a GitHub App. Everything else (no
+// record, a record of another head, a malformed record, a newer `fail`, an edited record, an unset, empty or malformed
+// recorder variable, an unreadable API answer) leaves the status `failure` or `error`, or posts none, which keeps the
+// required check pending: the merge stays blocked.
 //
 // Modes (environment MODE): `list` prints the pull requests to evaluate as `prs=<json>` (the event's pull request, or
 // for the schedule every open pull request into main); `evaluate` (default) evaluates PR_NUMBER and posts the status.
@@ -25,7 +26,6 @@ import { pathToFileURL } from 'node:url';
 
 export const CONTEXT = 'Release gate (main)';
 export const MARKER = 'A38-RELEASE-RECORD:v1';
-export const RECORDERS_PATH = '.github/release-recorders.json';
 export const KINDS = Object.freeze(['release-review', 'cloudflare-security-review']);
 export const PER_PAGE = 100;
 export const MAX_PAGES = 100;
@@ -67,17 +67,24 @@ function isRecord(value) {
   return value.result === 'pass' || value.result === 'fail';
 }
 
-// The recorder list of the default branch: {"recorders":["login", ...]} with exactly that key and valid logins.
-// Returns the lower-case logins; throws on any other content.
-export function parseRecorders(text) {
-  const value = JSON.parse(text);
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${RECORDERS_PATH} is no object`);
-  if (Object.keys(value).join(',') !== 'recorders') throw new Error(`${RECORDERS_PATH} must have exactly the key recorders`);
-  if (!Array.isArray(value.recorders)) throw new Error(`${RECORDERS_PATH}: recorders is no list`);
-  for (const login of value.recorders) {
-    if (typeof login !== 'string' || !LOGIN_RE.test(login)) throw new Error(`${RECORDERS_PATH}: invalid login`);
+// The recorders from the Actions variable A38_RELEASE_RECORDERS: a JSON array of logins or a comma-separated list.
+// Returns the lower-case logins. Unset, empty or malformed (no list, or any entry that is no valid login) gives the
+// empty set, so no record counts.
+export function parseRecorders(value) {
+  if (typeof value !== 'string' || value.trim() === '') return new Set();
+  let logins;
+  if (value.trim().startsWith('[')) {
+    try {
+      logins = JSON.parse(value);
+    } catch {
+      return new Set();
+    }
+    if (!Array.isArray(logins)) return new Set();
+  } else {
+    logins = value.split(',').map((login) => login.trim());
   }
-  return new Set(value.recorders.map((login) => login.toLowerCase()));
+  if (!logins.every((login) => typeof login === 'string' && LOGIN_RE.test(login))) return new Set();
+  return new Set(logins.map((login) => login.toLowerCase()));
 }
 
 function compareComments(a, b) {
@@ -190,18 +197,6 @@ export async function getDefaultBranch(request, repo) {
   return info.default_branch;
 }
 
-// The recorder list as it is on the default branch. A missing file is an empty list: no record counts.
-export async function readRecorders(request, repo, ref) {
-  const path = `/repos/${repo}/contents/${RECORDERS_PATH}?ref=${encodeURIComponent(ref)}`;
-  const answer = await request('GET', path);
-  if (answer.status === 404) return new Set();
-  if (!answer.ok || answer.json === null) throw new Error(`GET ${path} answered ${answer.status}`);
-  if (answer.json.encoding !== 'base64' || typeof answer.json.content !== 'string') {
-    throw new Error(`${RECORDERS_PATH} could not be read`);
-  }
-  return parseRecorders(Buffer.from(answer.json.content, 'base64').toString('utf8'));
-}
-
 // The candidates' logins that have write, maintain or admin access. A 404 of the permission API means no
 // collaborator; any other failure stops the gate.
 export async function findWriters(request, repo, comments, recorders) {
@@ -283,7 +278,7 @@ export async function run({ env, fetchImpl = globalThis.fetch, log = console.log
   }
   const head = pr.head && pr.head.sha;
   try {
-    const recorders = await readRecorders(request, repo, defaultBranch);
+    const recorders = parseRecorders(env.A38_RELEASE_RECORDERS);
     const comments = await listAll(request, `/repos/${repo}/issues/${number}/comments`);
     const writers = await findWriters(request, repo, comments, recorders);
     const outcome = evaluate({ head, comments, recorders, writers });

@@ -2,8 +2,12 @@
 # protocol", ADR-1065) before every merge of the release pull request develop -> main. The job posts the commit status
 # `Release gate (main)` on the head SHA of a pull request into main (.github/release-gate/release-gate.mjs): success
 # only when, for exactly that head, a release-review record and a cloudflare-security-review record with result pass
-# exist in unedited comments of listed recorders (.github/release-recorders.json of the default branch) with write
-# access. CONTRIBUTING.md, "Release gate (main)".
+# exist in unedited comments of recorders listed in the Actions variable A38_RELEASE_RECORDERS (only administrators
+# change it) with write access. CONTRIBUTING.md, "Release gate (main)".
+#
+# Not secure on its own: any account that can push a branch can add a workflow there that posts a forged status with
+# the source GitHub Actions. The gate holds only with the ruleset "Require workflows to pass" on main, pinned to this
+# file on the default branch (CONTRIBUTING.md); where that ruleset is unavailable, the gate does not hold against it.
 #
 # Fail-closed: the required check of main is the status, not these jobs. A head without a run has no status, so the
 # check stays pending and the merge stays blocked. The schedule evaluates every open pull request into main again, so a
@@ -47,7 +51,8 @@ jobs:
       (github.event_name == 'workflow_dispatch' &&
         github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
-        contains(github.event.comment.body, 'A38-RELEASE-RECORD:v1'))
+        (contains(github.event.comment.body, 'A38-RELEASE-RECORD:v1') ||
+          contains(github.event.changes.body.from, 'A38-RELEASE-RECORD:v1')))
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -110,6 +115,7 @@ jobs:
         env:
           MODE: evaluate
           GITHUB_TOKEN: ${{ github.token }}
+          A38_RELEASE_RECORDERS: ${{ vars.A38_RELEASE_RECORDERS }}
           PR_NUMBER: ${{ matrix.pr }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node .github/release-gate/release-gate.mjs

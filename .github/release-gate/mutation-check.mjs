@@ -25,9 +25,14 @@ export const MUTATIONS = [
   ['count comments posted through an app', 'if (comment.performed_via_github_app != null) return false;', ''],
   ['count edited comments', 'if (comment.updated_at !== comment.created_at) return false;', ''],
   ['count authors not on the recorder list', 'return recorders.has(comment.user.login.toLowerCase());', 'return true;'],
-  ['read the recorder list from the head', 'readRecorders(request, repo, defaultBranch)', 'readRecorders(request, repo, pr.head.ref)'],
-  ['accept extra keys in the recorder list', "if (Object.keys(value).join(',') !== 'recorders') throw", 'if (false) throw'],
-  ['accept invalid recorder logins', "if (typeof login !== 'string' || !LOGIN_RE.test(login)) throw", 'if (false) throw'],
+  ['take the recorders from elsewhere than the variable', 'parseRecorders(env.A38_RELEASE_RECORDERS)', "parseRecorders('alice,bob,mallory')"],
+  ['accept a JSON value that is no list', 'if (!Array.isArray(logins)) return new Set();', ''],
+  [
+    'accept invalid recorder entries',
+    "if (!logins.every((login) => typeof login === 'string' && LOGIN_RE.test(login))) return new Set();",
+    '',
+  ],
+  ['let unparsable JSON name a recorder', '} catch {\n      return new Set();', "} catch {\n      return new Set(['mallory']);"],
   ['keep the case of recorder logins', '.map((login) => login.toLowerCase())', ''],
   [
     'ask permissions for every marker comment',
