@@ -124,29 +124,44 @@ export function taintOf(comment, recorders) {
 
 // The gate's decision for one head. comments: the issue comments of the pull request as the API returns them;
 // recorders: the lower-case logins of the recorder variable; writers: the logins with write, maintain or admin access.
-// Comments are read in order (created_at, then id). A tainted comment of a listed recorder sets both kinds to its taint
-// (`edited` or `malformed`), which fails them, whatever it holds now, so an edited, removed or unreadable fail record
-// never lets an older pass count again. A later counting comment with a record of a kind for this head sets that kind
-// to its result (both pass and fail for one kind count as fail), which also clears a block of that kind.
+// Comments are read in order (created_at, then id). Per kind, each listed recorder's newest clean counting record for
+// this head is kept (a recorder corrects their own mistake with a newer record; both pass and fail for one kind in one
+// comment count as fail). A kind fails when any recorder's newest record is fail: a fail is never dropped, whatever
+// comes later, and another recorder's pass never overrides it. Otherwise it passes only when at least one recorder's
+// newest record is pass and newer than the newest taint. A taint (`edited` or `malformed`) is a comment of a listed
+// recorder that was edited, posted through a GitHub App or holds a record that does not parse, whatever it holds now,
+// so an edited, removed or unreadable fail record never lets an older pass count again; the kind then shows the reason
+// of the newest taint.
 export function evaluate({ head, comments, recorders, writers }) {
   if (typeof head !== 'string' || !SHA_RE.test(head)) {
     return { state: 'failure', description: 'The head SHA of the pull request is unknown.', results: {} };
   }
-  const results = {};
-  for (const comment of [...comments].sort(compareComments)) {
+  const newest = new Map(KINDS.map((kind) => [kind, new Map()]));
+  let taintPos = -1;
+  let taintReason = null;
+  [...comments].sort(compareComments).forEach((comment, pos) => {
     const taint = taintOf(comment, recorders);
     if (taint) {
-      for (const kind of KINDS) results[kind] = taint;
-      continue;
+      taintPos = pos;
+      taintReason = taint;
+      return;
     }
-    if (!(isCandidate(comment, recorders) && writers.has(comment.user.login))) continue;
+    if (!(isCandidate(comment, recorders) && writers.has(comment.user.login))) return;
     const seen = new Map();
     for (const record of parseRecords(comment.body)) {
       if (record.head !== head) continue;
       if (!seen.has(record.kind)) seen.set(record.kind, new Set());
       seen.get(record.kind).add(record.result);
     }
-    for (const [kind, set] of seen) results[kind] = set.has('fail') ? 'fail' : 'pass';
+    const login = comment.user.login.toLowerCase();
+    for (const [kind, set] of seen) newest.get(kind).set(login, { result: set.has('fail') ? 'fail' : 'pass', pos });
+  });
+  const results = {};
+  for (const kind of KINDS) {
+    const records = [...newest.get(kind).values()];
+    if (records.some((entry) => entry.result === 'fail')) results[kind] = 'fail';
+    else if (records.some((entry) => entry.result === 'pass' && entry.pos > taintPos)) results[kind] = 'pass';
+    else if (taintReason) results[kind] = taintReason;
   }
   const passed = KINDS.every((kind) => results[kind] === 'pass');
   const blockedBy = (taint) => KINDS.filter((kind) => results[kind] === taint).map((kind) => KIND_LABELS[kind]);

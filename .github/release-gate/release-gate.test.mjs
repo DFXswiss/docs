@@ -304,22 +304,50 @@ describe('evaluate', () => {
     assert.equal(judge([comment(1, 'alice', BOTH), comment(2, 'bob', record('release-review', HEAD, 'fail'))]).state, 'failure');
   });
 
-  it('lets a newer pass override an older fail', () => {
-    assert.equal(judge([comment(1, 'alice', record('release-review', HEAD, 'fail')), comment(2, 'bob', BOTH)]).state, 'success');
+  it('lets a recorder correct their own fail with a newer pass (A fail then A pass passes)', () => {
+    const outcome = judge([comment(1, 'alice', record('release-review', HEAD, 'fail')), comment(2, 'alice', BOTH)]);
+    assert.equal(outcome.state, 'success');
+  });
+
+  it("never lets another recorder's pass override a fail (A fail then B pass fails)", () => {
+    const outcome = judge([comment(1, 'alice', record('release-review', HEAD, 'fail')), comment(2, 'bob', BOTH)]);
+    assert.equal(outcome.state, 'failure');
+    assert.equal(outcome.results['release-review'], 'fail');
+  });
+
+  it('lets a recorder turn their own pass into a fail', () => {
+    const outcome = judge([comment(1, 'alice', BOTH), comment(2, 'bob', BOTH), comment(3, 'alice', record('release-review', HEAD, 'fail'))]);
+    assert.equal(outcome.results['release-review'], 'fail');
+  });
+
+  it('never drops an older fail by a taint: older fail, unrelated edited comment, newer pass of another recorder', () => {
+    const comments = [
+      comment(1, 'alice', record('release-review', HEAD, 'fail')),
+      comment(2, 'bob', 'A note.', { edited: true }),
+      comment(3, 'bob', BOTH),
+    ];
+    const outcome = judge(comments);
+    assert.equal(outcome.state, 'failure');
+    assert.deepEqual(outcome.results, { 'release-review': 'fail', 'cloudflare-security-review': 'pass' });
+  });
+
+  it("matches a recorder's records without case", () => {
+    const comments = [comment(1, 'Alice', record('release-review', HEAD, 'fail')), comment(2, 'alice', BOTH)];
+    assert.equal(judge(comments, { writers: new Set(['Alice', 'alice']) }).state, 'success');
   });
 
   it('orders by creation time, not by the order of the list', () => {
     const comments = [
-      comment(2, 'bob', record('release-review', HEAD, 'fail'), { created: '2026-12-12T10:00:00Z' }),
-      comment(1, 'alice', BOTH, { created: '2026-12-12T09:00:00Z' }),
+      comment(2, 'alice', BOTH, { created: '2026-12-12T10:00:00Z' }),
+      comment(1, 'alice', record('release-review', HEAD, 'fail'), { created: '2026-12-12T09:00:00Z' }),
     ];
-    assert.equal(judge(comments).state, 'failure');
+    assert.equal(judge(comments).state, 'success');
   });
 
   it('orders comments of the same second by id', () => {
     const created = '2026-12-12T10:00:00Z';
     const comments = [
-      comment(8, 'bob', record('release-review', HEAD, 'fail'), { created }),
+      comment(8, 'alice', record('release-review', HEAD, 'fail'), { created }),
       comment(7, 'alice', BOTH, { created }),
     ];
     assert.equal(judge(comments).state, 'failure');
