@@ -31,6 +31,11 @@
     },
     {
       "workflow": ".github/workflows/release-gate.yml",
+      "job": "targets",
+      "reason": "Release gate of main: lists the pull requests into main the gate evaluates; housekeeping, no author test."
+    },
+    {
+      "workflow": ".github/workflows/release-gate.yml",
       "job": "evaluate",
       "reason": "Release gate of main: posts the status Release gate (main) from the release records of the release pull request develop -> main and runs only its own tests; a merge condition, no author test."
     },

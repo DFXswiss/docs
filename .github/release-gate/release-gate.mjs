@@ -8,16 +8,24 @@
 //   <!-- A38-RELEASE-RECORD:v1 {"kind":"cloudflare-security-review","head":"<40-char sha>","result":"pass"} -->
 //
 // The status is `success` only when, for the current head SHA of the pull request, the newest record of each kind
-// says `pass` and was posted by an account that is no bot and has write, maintain or admin access. Everything else
-// (no record, a record of another head, a malformed record, a newer `fail`, an unreadable API answer) leaves the
-// status `failure` or `error`, or posts none, which keeps the required check pending: the merge stays blocked.
+// says `pass` and its comment counts: its author is of type User, is listed in .github/release-recorders.json of the
+// DEFAULT branch (read through the API, never from the checkout) and has write, maintain or admin access; the comment
+// was never edited and was not posted through a GitHub App. Everything else (no record, a record of another head, a
+// malformed record, a newer `fail`, a missing or empty recorder list, an unreadable API answer) leaves the status
+// `failure` or `error`, or posts none, which keeps the required check pending: the merge stays blocked.
+//
+// Modes (environment MODE): `list` prints the pull requests to evaluate as `prs=<json>` (the event's pull request, or
+// for the schedule every open pull request into main); `evaluate` (default) evaluates PR_NUMBER and posts the status.
+// A workflow_dispatch is evaluated only when GITHUB_REF is the default branch.
 //
 // Node.js without dependencies; the tests are release-gate.test.mjs, the mutation proof mutation-check.mjs.
 
+import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const CONTEXT = 'Release gate (main)';
 export const MARKER = 'A38-RELEASE-RECORD:v1';
+export const RECORDERS_PATH = '.github/release-recorders.json';
 export const KINDS = Object.freeze(['release-review', 'cloudflare-security-review']);
 export const PER_PAGE = 100;
 export const MAX_PAGES = 100;
@@ -30,6 +38,8 @@ const RECORD_RE = /<!--\s*A38-RELEASE-RECORD:v1\s+(\{[^\n]*?\})\s*-->/g;
 const SHA_RE = /^[0-9a-f]{40}$/;
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const PR_RE = /^[1-9][0-9]{0,9}$/;
+const LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const BRANCH_RE = /^[A-Za-z0-9._/-]{1,255}$/;
 const WRITE_PERMISSIONS = new Set(['admin', 'maintain', 'write']);
 
 // Every well-formed record of a comment body, in order. A record is well-formed when its JSON object has exactly the
@@ -57,6 +67,19 @@ function isRecord(value) {
   return value.result === 'pass' || value.result === 'fail';
 }
 
+// The recorder list of the default branch: {"recorders":["login", ...]} with exactly that key and valid logins.
+// Returns the lower-case logins; throws on any other content.
+export function parseRecorders(text) {
+  const value = JSON.parse(text);
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${RECORDERS_PATH} is no object`);
+  if (Object.keys(value).join(',') !== 'recorders') throw new Error(`${RECORDERS_PATH} must have exactly the key recorders`);
+  if (!Array.isArray(value.recorders)) throw new Error(`${RECORDERS_PATH}: recorders is no list`);
+  for (const login of value.recorders) {
+    if (typeof login !== 'string' || !LOGIN_RE.test(login)) throw new Error(`${RECORDERS_PATH}: invalid login`);
+  }
+  return new Set(value.recorders.map((login) => login.toLowerCase()));
+}
+
 function compareComments(a, b) {
   const ta = Date.parse(a.created_at) || 0;
   const tb = Date.parse(b.created_at) || 0;
@@ -64,21 +87,28 @@ function compareComments(a, b) {
   return (Number(a.id) || 0) - (Number(b.id) || 0);
 }
 
-function countsAsWriter(comment, writers) {
+// A comment whose records may count, apart from the write access: a User (no bot, organization or mannequin), listed
+// as recorder, never edited, not posted through a GitHub App.
+export function isCandidate(comment, recorders) {
   if (!comment || !comment.user || typeof comment.user.login !== 'string') return false;
-  return comment.user.type !== 'Bot' && writers.has(comment.user.login);
+  if (comment.user.type !== 'User') return false;
+  if (comment.performed_via_github_app != null) return false;
+  if (comment.updated_at !== comment.created_at) return false;
+  return recorders.has(comment.user.login.toLowerCase());
 }
 
 // The gate's decision for one head. comments: the issue comments of the pull request as the API returns them;
-// writers: the logins with write, maintain or admin access. The newest comment (created_at, then id) that holds a
-// record of a kind for this head decides that kind; a comment with both pass and fail for one kind counts as fail.
-export function evaluate({ head, comments, writers }) {
+// recorders: the lower-case logins of the default branch's recorder list; writers: the logins with write, maintain or
+// admin access. The newest counting comment (created_at, then id) that holds a record of a kind for this head decides
+// that kind; a comment with both pass and fail for one kind counts as fail.
+export function evaluate({ head, comments, recorders, writers }) {
   if (typeof head !== 'string' || !SHA_RE.test(head)) {
     return { state: 'failure', description: 'The head SHA of the pull request is unknown.', results: {} };
   }
   const results = {};
   for (const comment of [...comments].sort(compareComments)) {
-    if (!countsAsWriter(comment, writers)) continue;
+    if (!isCandidate(comment, recorders)) continue;
+    if (!writers.has(comment.user.login)) continue;
     const seen = new Map();
     for (const record of parseRecords(comment.body)) {
       if (record.head !== head) continue;
@@ -126,24 +156,45 @@ async function getJson(request, path) {
   return answer.json;
 }
 
-export async function listComments(request, repo, number) {
-  const comments = [];
+// Every item of a list endpoint (path with or without a query, without per_page and page).
+export async function listAll(request, path) {
+  const items = [];
+  const joiner = path.includes('?') ? '&' : '?';
   for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const batch = await getJson(request, `/repos/${repo}/issues/${number}/comments?per_page=${PER_PAGE}&page=${page}`);
-    if (!Array.isArray(batch)) throw new Error('the comments of the pull request are no list');
-    comments.push(...batch);
-    if (batch.length < PER_PAGE) return comments;
+    const batch = await getJson(request, `${path}${joiner}per_page=${PER_PAGE}&page=${page}`);
+    if (!Array.isArray(batch)) throw new Error(`GET ${path} answered no list`);
+    items.push(...batch);
+    if (batch.length < PER_PAGE) return items;
   }
-  throw new Error(`the pull request has more than ${PER_PAGE * MAX_PAGES} comments`);
+  throw new Error(`GET ${path} has more than ${PER_PAGE * MAX_PAGES} items`);
 }
 
-// The logins of the comments that carry the marker, filtered to write, maintain or admin access. A 404 of the
-// permission API means no collaborator; any other failure stops the gate.
-export async function findWriters(request, repo, comments) {
+export async function getDefaultBranch(request, repo) {
+  const info = await getJson(request, `/repos/${repo}`);
+  if (typeof info.default_branch !== 'string' || !BRANCH_RE.test(info.default_branch)) {
+    throw new Error('the default branch of the repository is unknown');
+  }
+  return info.default_branch;
+}
+
+// The recorder list as it is on the default branch. A missing file is an empty list: no record counts.
+export async function readRecorders(request, repo, ref) {
+  const path = `/repos/${repo}/contents/${RECORDERS_PATH}?ref=${encodeURIComponent(ref)}`;
+  const answer = await request('GET', path);
+  if (answer.status === 404) return new Set();
+  if (!answer.ok || answer.json === null) throw new Error(`GET ${path} answered ${answer.status}`);
+  if (answer.json.encoding !== 'base64' || typeof answer.json.content !== 'string') {
+    throw new Error(`${RECORDERS_PATH} could not be read`);
+  }
+  return parseRecorders(Buffer.from(answer.json.content, 'base64').toString('utf8'));
+}
+
+// The candidates' logins that have write, maintain or admin access. A 404 of the permission API means no
+// collaborator; any other failure stops the gate.
+export async function findWriters(request, repo, comments, recorders) {
   const logins = new Set();
   for (const comment of comments) {
-    if (!comment || !comment.user || typeof comment.user.login !== 'string') continue;
-    if (comment.user.type === 'Bot') continue;
+    if (!isCandidate(comment, recorders)) continue;
     if (typeof comment.body === 'string' && comment.body.includes(MARKER)) logins.add(comment.user.login);
   }
   const writers = new Set();
@@ -157,6 +208,13 @@ export async function findWriters(request, repo, comments) {
   return writers;
 }
 
+// The newest status of CONTEXT on sha, or null when there is none or it cannot be read.
+async function currentStatus(request, repo, sha) {
+  const answer = await request('GET', `/repos/${repo}/commits/${sha}/status?per_page=100`);
+  if (!answer.ok || answer.json === null || !Array.isArray(answer.json.statuses)) return null;
+  return answer.json.statuses.find((status) => status && status.context === CONTEXT) || null;
+}
+
 async function postStatus(request, repo, sha, state, description, targetUrl) {
   const body = { state, context: CONTEXT, description: description.slice(0, 140) };
   if (targetUrl) body.target_url = targetUrl;
@@ -164,16 +222,43 @@ async function postStatus(request, repo, sha, state, description, targetUrl) {
   if (!answer.ok) throw new Error(`POST /repos/${repo}/statuses/${sha} answered ${answer.status}`);
 }
 
-// Evaluates one pull request and posts the status on its current head. Returns the outcome, or { skipped } for a pull
-// request that is not open or not into main (no status is posted for it).
-export async function run({ env, fetchImpl = globalThis.fetch, log = console.log }) {
+function checkEnv(env) {
   const repo = env.GITHUB_REPOSITORY;
   if (typeof repo !== 'string' || !REPO_RE.test(repo)) throw new Error('GITHUB_REPOSITORY is missing or malformed');
-  if (typeof env.PR_NUMBER !== 'string' || !PR_RE.test(env.PR_NUMBER)) throw new Error('PR_NUMBER is missing or malformed');
   if (!env.GITHUB_TOKEN) throw new Error('GITHUB_TOKEN is missing');
+  return repo;
+}
+
+// A dispatch runs the workflow file of the ref it names; only the default branch's file is trusted.
+function checkDispatchRef(env, defaultBranch) {
+  if (env.GITHUB_EVENT_NAME === 'workflow_dispatch' && env.GITHUB_REF !== `refs/heads/${defaultBranch}`) {
+    throw new Error(`a dispatch is evaluated only on the default branch ${defaultBranch}, not on ${env.GITHUB_REF}`);
+  }
+}
+
+// The pull requests one run evaluates: every open pull request into main for the schedule, else PR_NUMBER.
+export async function listTargets({ env, fetchImpl = globalThis.fetch }) {
+  const repo = checkEnv(env);
+  const request = createApi({ token: env.GITHUB_TOKEN, apiUrl: env.GITHUB_API_URL, fetchImpl });
+  if (env.GITHUB_EVENT_NAME === 'schedule') {
+    const pulls = await listAll(request, `/repos/${repo}/pulls?state=open&base=main`);
+    return pulls.map((pr) => pr.number).filter((number) => Number.isInteger(number) && number > 0);
+  }
+  if (typeof env.PR_NUMBER !== 'string' || !PR_RE.test(env.PR_NUMBER)) throw new Error('PR_NUMBER is missing or malformed');
+  checkDispatchRef(env, await getDefaultBranch(request, repo));
+  return [Number(env.PR_NUMBER)];
+}
+
+// Evaluates one pull request and posts the status on its current head when it differs from the newest one. Returns
+// the outcome, or { skipped } for a pull request that is not open or not into main (no status is posted for it).
+export async function run({ env, fetchImpl = globalThis.fetch, log = console.log }) {
+  const repo = checkEnv(env);
+  if (typeof env.PR_NUMBER !== 'string' || !PR_RE.test(env.PR_NUMBER)) throw new Error('PR_NUMBER is missing or malformed');
   const number = env.PR_NUMBER;
   const request = createApi({ token: env.GITHUB_TOKEN, apiUrl: env.GITHUB_API_URL, fetchImpl });
 
+  const defaultBranch = await getDefaultBranch(request, repo);
+  checkDispatchRef(env, defaultBranch);
   const pr = await getJson(request, `/repos/${repo}/pulls/${number}`);
   if (!pr.base || pr.base.ref !== 'main') {
     log(`Pull request #${number} is not into main: nothing to gate.`);
@@ -185,12 +270,18 @@ export async function run({ env, fetchImpl = globalThis.fetch, log = console.log
   }
   const head = pr.head && pr.head.sha;
   try {
-    const comments = await listComments(request, repo, number);
-    const writers = await findWriters(request, repo, comments);
-    const outcome = evaluate({ head, comments, writers });
+    const recorders = await readRecorders(request, repo, defaultBranch);
+    const comments = await listAll(request, `/repos/${repo}/issues/${number}/comments`);
+    const writers = await findWriters(request, repo, comments, recorders);
+    const outcome = evaluate({ head, comments, recorders, writers });
+    const current = await currentStatus(request, repo, head);
+    if (current && current.state === outcome.state && current.description === outcome.description) {
+      log(`${CONTEXT} on ${head}: ${outcome.state}, unchanged (${outcome.description})`);
+      return { ...outcome, posted: false };
+    }
     await postStatus(request, repo, head, outcome.state, outcome.description, env.RUN_URL);
     log(`${CONTEXT} on ${head}: ${outcome.state} (${outcome.description})`);
-    return outcome;
+    return { ...outcome, posted: true };
   } catch (error) {
     if (typeof head === 'string' && SHA_RE.test(head)) {
       try {
@@ -204,7 +295,16 @@ export async function run({ env, fetchImpl = globalThis.fetch, log = console.log
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  run({ env: process.env }).catch((error) => {
+  const main = async () => {
+    if (process.env.MODE === 'list') {
+      const prs = JSON.stringify(await listTargets({ env: process.env }));
+      console.log(`Pull requests to evaluate: ${prs}`);
+      if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `prs=${prs}\n`);
+      return;
+    }
+    await run({ env: process.env });
+  };
+  main().catch((error) => {
     console.error(`::error title=${CONTEXT}::${error.message}`);
     process.exitCode = 1;
   });

@@ -1,16 +1,20 @@
 # Release gate (main): the A38 test and review protocol (docs/a38.md of DFXswiss/agent, section "Test and review
 # protocol", ADR-1065) before every merge of the release pull request develop -> main. The job posts the commit status
-# `Release gate (main)` on the head SHA of the pull request (.github/release-gate/release-gate.mjs): success only when,
-# for exactly that head, a release-review record and a cloudflare-security-review record with result pass exist in
-# comments by accounts with write access. CONTRIBUTING.md, "Release gate (main)".
+# `Release gate (main)` on the head SHA of a pull request into main (.github/release-gate/release-gate.mjs): success
+# only when, for exactly that head, a release-review record and a cloudflare-security-review record with result pass
+# exist in unedited comments of listed recorders (.github/release-recorders.json of the default branch) with write
+# access. CONTRIBUTING.md, "Release gate (main)".
 #
-# Fail-closed: the required check of main is the status, not this job. A head without a run (for example a release
-# pull request opened or moved with GITHUB_TOKEN, which starts no workflow) has no status, so the check stays pending
-# and the merge stays blocked until a record comment or a dispatch evaluates that head.
+# Fail-closed: the required check of main is the status, not these jobs. A head without a run has no status, so the
+# check stays pending and the merge stays blocked. The schedule evaluates every open pull request into main again, so a
+# later fail record, a deleted record or a changed recorder list withdraws a success without a comment event.
 #
-# No CI before Review 1 (ADR-902): the job runs for the pull request event only of the release pull request (head
-# develop of this repository into main), and for a comment only when it carries a release record. It checks out only
-# .github/release-gate, runs no code of the change beyond that and builds and tests nothing of the repository.
+# Forging: a dispatch is evaluated only on the default branch (job condition and script). Every trigger evaluates a
+# pull request in the same concurrency group, keyed by its number.
+#
+# No CI before Review 1 (ADR-902): the pull request event runs only for the release pull request (head develop of this
+# repository into main), and a comment only when it carries a release record. The jobs check out only
+# .github/release-gate and build or test nothing of the repository.
 # It is independent of a38-pr-event.yml and the A38 guard, which listens to "a38 pr event" only.
 
 name: Release gate
@@ -21,34 +25,68 @@ on:
     types: [opened, reopened, synchronize, edited, ready_for_review]
   issue_comment:
     types: [created, edited, deleted]
+  schedule:
+    - cron: '4,19,34,49 * * * *'
   workflow_dispatch:
     inputs:
       pr:
-        description: Pull request number into main to evaluate
+        description: Pull request number into main to evaluate (run it on the default branch)
         required: true
         type: string
 
 permissions: {}
 
-# One evaluation per pull request at a time; a waiting run is replaced by the newest one, so the last status posted
-# always reflects the comments as they are after the last event.
-concurrency:
-  group: release-gate-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr || github.run_id }}
-  cancel-in-progress: false
-
 jobs:
-  evaluate:
-    name: Evaluate the release records
+  targets:
+    name: Find the pull requests to evaluate
     if: >-
       (github.event_name == 'pull_request' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         github.head_ref == 'develop') ||
-      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' &&
+        github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
         contains(github.event.comment.body, 'A38-RELEASE-RECORD:v1'))
     runs-on: ubuntu-latest
-    # Self-test, mutation check and evaluation take well under a minute; a run waiting behind the one of the same
-    # pull request ends within 3 + 3 = 6 minutes.
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      prs: ${{ steps.list.outputs.prs }}
+    steps:
+      - name: Checkout the release gate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/release-gate
+
+      - name: List the pull requests
+        id: list
+        env:
+          MODE: list
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number || inputs.pr }}
+        run: node .github/release-gate/release-gate.mjs
+
+  evaluate:
+    name: Evaluate the release records (#${{ matrix.pr }})
+    needs: targets
+    if: needs.targets.outputs.prs != '' && needs.targets.outputs.prs != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        pr: ${{ fromJSON(needs.targets.outputs.prs) }}
+    # One group per pull request number for every trigger; a waiting run is replaced by the newest one, so the last
+    # status posted reflects the comments after the last event.
+    concurrency:
+      group: release-gate-${{ github.repository }}-pr-${{ matrix.pr }}
+      cancel-in-progress: false
+    # Self-test, mutation check and evaluation take well under a minute. A chain of a comment or a pull request event:
+    # targets 2 + evaluate 3 + a wait behind the evaluation of the same pull request 3 = 8 minutes.
     timeout-minutes: 3
     permissions:
       contents: read
@@ -70,7 +108,8 @@ jobs:
 
       - name: Post the status Release gate (main)
         env:
+          MODE: evaluate
           GITHUB_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number || inputs.pr }}
+          PR_NUMBER: ${{ matrix.pr }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node .github/release-gate/release-gate.mjs
