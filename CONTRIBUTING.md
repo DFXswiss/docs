@@ -44,10 +44,10 @@ keys, on one line):
   has write, maintain or admin access; and the comment was never edited (`updated_at` equals `created_at`) and was not
   posted through a GitHub App. Only administrators change the variable; no file of any branch can name a recorder. An
   unset, empty or malformed variable lets no record count.
-- An edited comment, or one posted through a GitHub App, that holds a record for the head fails that kind, whoever
-  wrote it (`edited record - post a new record comment`): it never lets an older `pass` count again, and only a newer
-  unedited record replaces it. To correct a record, post a new comment; a maintainer removes an edited record comment
-  of someone else.
+- An edited comment of a listed recorder, or one posted through a GitHub App in a recorder's name, that holds a record
+  for the head fails that kind (`edited record - post a new record comment`): it never lets an older `pass` count
+  again, and only a newer unedited record replaces it. To correct a record, post a new comment. Comments of anyone
+  not listed never count and never block a kind, so a stranger cannot hold a release by posting and editing a record.
 - A newer record of a kind for the head replaces an older one (creation time, then comment ID); `fail` blocks, and a
   comment with both `pass` and `fail` of one kind counts as `fail`. Records of another head and malformed records do
   not count.

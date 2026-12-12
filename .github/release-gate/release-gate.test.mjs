@@ -163,10 +163,23 @@ describe('evaluate', () => {
     assert.equal(judge(comments).state, 'failure');
   });
 
-  it('fails the kind for an edited record of any author, also one without write access or not listed', () => {
-    for (const [login, type] of [['mallory', 'User'], ['helper', 'Bot']]) {
-      const comments = [comment(1, 'alice', BOTH), comment(2, login, record('cloudflare-security-review'), { type, edited: true })];
-      assert.equal(judge(comments).results['cloudflare-security-review'], 'edited', login);
+  it('fails the kind for an edited record of a listed recorder, also one without write access', () => {
+    const comments = [comment(1, 'alice', BOTH), comment(2, 'carol', record('cloudflare-security-review'), { edited: true })];
+    const extra = { recorders: new Set(['alice', 'carol']) };
+    assert.equal(judge(comments, extra).results['cloudflare-security-review'], 'edited');
+    assert.equal(judge(comments, extra).state, 'failure');
+  });
+
+  it('lets no unlisted author block a kind with an edited or app-posted record', () => {
+    for (const [login, options] of [
+      ['mallory', { edited: true }],
+      ['mallory', { app: { id: 1 } }],
+      ['helper', { type: 'Bot', edited: true }],
+    ]) {
+      const comments = [comment(1, 'alice', BOTH), comment(2, login, record('cloudflare-security-review', HEAD, 'fail'), options)];
+      const outcome = judge(comments, { writers: new Set(['alice', 'bob', login]) });
+      assert.equal(outcome.state, 'success', login);
+      assert.equal(outcome.results['cloudflare-security-review'], 'pass', login);
     }
   });
 

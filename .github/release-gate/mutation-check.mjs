@@ -20,6 +20,12 @@ export const MUTATIONS = [
   ['ignore app records of the head', ' || comment.performed_via_github_app != null;', ';'],
   ['let an edited record pass', "tainted ? 'edited' :", "tainted ? 'pass' :"],
   ['taint only counting comments', 'if (!tainted && !(isCandidate', 'if (!(isCandidate'],
+  [
+    'taint comments of unlisted authors',
+    'if (!recorders.has(comment.user.login.toLowerCase())) return false;\n  return comment.updated_at',
+    'return comment.updated_at',
+  ],
+  ['taint nothing', 'const tainted = isTainted(comment, recorders);', 'const tainted = false;'],
   ['describe an edited record like any other result', 'edited.length > 0', 'false'],
   ['count authors who are no User', "if (comment.user.type !== 'User') return false;", ''],
   ['count comments posted through an app', 'if (comment.performed_via_github_app != null) return false;', ''],

@@ -104,25 +104,27 @@ export function isCandidate(comment, recorders) {
   return recorders.has(comment.user.login.toLowerCase());
 }
 
-// A comment that was edited or posted through a GitHub App, whoever wrote it. Its records never count as pass.
-export function isTainted(comment) {
-  if (!comment) return false;
+// A comment of a listed recorder that was edited or posted through a GitHub App. Its records never count as pass.
+// Comments of anyone else never taint a kind, so a stranger cannot block a release by posting and editing a record.
+export function isTainted(comment, recorders) {
+  if (!comment || !comment.user || typeof comment.user.login !== 'string') return false;
+  if (!recorders.has(comment.user.login.toLowerCase())) return false;
   return comment.updated_at !== comment.created_at || comment.performed_via_github_app != null;
 }
 
 // The gate's decision for one head. comments: the issue comments of the pull request as the API returns them;
 // recorders: the lower-case logins of the default branch's recorder list; writers: the logins with write, maintain or
 // admin access. The newest comment (created_at, then id) that holds a record of a kind for this head decides that kind:
-// a counting comment by its result (both pass and fail for one kind count as fail), and a tainted comment of any author
-// as `edited`, which fails the kind, so an edited record never lets an older pass count again; only a newer unedited
-// record replaces it.
+// a counting comment by its result (both pass and fail for one kind count as fail), and a tainted comment of a listed
+// recorder as `edited`, which fails the kind, so an edited record never lets an older pass count again; only a newer
+// unedited record replaces it.
 export function evaluate({ head, comments, recorders, writers }) {
   if (typeof head !== 'string' || !SHA_RE.test(head)) {
     return { state: 'failure', description: 'The head SHA of the pull request is unknown.', results: {} };
   }
   const results = {};
   for (const comment of [...comments].sort(compareComments)) {
-    const tainted = isTainted(comment);
+    const tainted = isTainted(comment, recorders);
     if (!tainted && !(isCandidate(comment, recorders) && writers.has(comment.user.login))) continue;
     const seen = new Map();
     for (const record of parseRecords(comment.body)) {
