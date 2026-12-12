@@ -460,6 +460,43 @@ describe('run', () => {
     assert.deepEqual(gh.statuses, []);
   });
 
+  it('fails the run of a pull_request event when the gate does not pass, after posting failure', async () => {
+    const env = { ...ENV, GITHUB_EVENT_NAME: 'pull_request' };
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', record('release-review'))], permissions: { alice: 'write' } });
+    await assert.rejects(gate(gh, env), /Release gate \(main\) does not pass for a{40}/);
+    assert.deepEqual(
+      gh.statuses.map((s) => s.state),
+      ['failure'],
+    );
+  });
+
+  it('fails the run of a pull_request event also when the failure was posted before', async () => {
+    const env = { ...ENV, GITHUB_EVENT_NAME: 'pull_request' };
+    const first = await gate(fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [] }));
+    const current = { context: CONTEXT, state: first.state, description: first.description };
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [], current });
+    await assert.rejects(gate(gh, env), /does not pass/);
+    assert.deepEqual(gh.statuses, []);
+  });
+
+  it('ends the run of a pull_request event green when the gate passes', async () => {
+    const env = { ...ENV, GITHUB_EVENT_NAME: 'pull_request' };
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'write' } });
+    assert.equal((await gate(gh, env)).state, 'success');
+  });
+
+  it('ends the run of every other trigger green when the gate does not pass', async () => {
+    for (const event of ['issue_comment', 'schedule', 'workflow_dispatch']) {
+      const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [] });
+      const outcome = await gate(gh, { ...ENV, GITHUB_EVENT_NAME: event });
+      assert.equal(outcome.state, 'failure', event);
+      assert.deepEqual(
+        gh.statuses.map((s) => s.state),
+        ['failure'],
+      );
+    }
+  });
+
   it('evaluates a dispatch only on the default branch', async () => {
     const options = { pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'write' } };
     const other = fakeGitHub(options);

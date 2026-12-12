@@ -66,6 +66,9 @@ export const MUTATIONS = [
   ['sweep nothing on the schedule', "if (env.GITHUB_EVENT_NAME === 'schedule') {", 'if (false) {'],
   ['keep any existing status', 'current.state === outcome.state && ', ''],
   ['post an unchanged status again', 'if (current && current.state', 'if (false && current.state'],
+  ['end a failing release pull request run green', "if (env.GITHUB_EVENT_NAME === 'pull_request' && result.state !== 'success') {", 'if (false) {'],
+  ['fail the run of every trigger', "env.GITHUB_EVENT_NAME === 'pull_request' && result.state", 'result.state'],
+  ['fail the release pull request run also when it passes', "&& result.state !== 'success') {", ') {'],
   ['post no error status', "'error', `The release gate failed", "'success', `The release gate failed"],
   ['ignore a refused status', 'if (!answer.ok) throw new Error(`POST', 'if (false) throw new Error(`POST'],
   [

@@ -57,6 +57,10 @@ keys, on one line):
   branch (`gh workflow run release-gate.yml --ref <default branch> -f pr=<number>`; a dispatch on another branch is
   refused). Every trigger evaluates a pull request in one concurrency group, keyed by its number. A head that no run
   has evaluated yet has no status: the required check stays pending and the merge stays blocked.
+- On the release pull request's own `pull_request` event (`develop` -> `main` from this repository) the job
+  `evaluate` fails when the gate does not pass for the head, so the ruleset "Require workflows to pass" carries the
+  verdict. After the records arrive, a person re-runs that failed job (`gh run rerun <run id> --failed`); a record
+  comment alone turns only the status green. Every other trigger only posts the status and ends green.
 - An error of the evaluation posts `error`, and a missing or failed run posts nothing; both block the merge. An
   unchanged result is not posted again. The job runs the gate's tests and its mutation check
   (`.github/release-gate/`) before each evaluation; it runs only for the release pull request (head `develop` of this

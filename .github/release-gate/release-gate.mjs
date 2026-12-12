@@ -260,7 +260,10 @@ export async function listTargets({ env, fetchImpl = globalThis.fetch }) {
 }
 
 // Evaluates one pull request and posts the status on its current head when it differs from the newest one. Returns
-// the outcome, or { skipped } for a pull request that is not open or not into main (no status is posted for it).
+// the outcome, or { skipped } for a pull request that is not open or not into main (no status is posted for it). On a
+// pull_request event (the workflow runs it only for the release pull request develop -> main of this repository) it
+// throws after posting when the gate does not pass, so the job fails and the ruleset "Require workflows to pass"
+// carries the verdict; every other trigger only posts the status and ends green.
 export async function run({ env, fetchImpl = globalThis.fetch, log = console.log }) {
   const repo = checkEnv(env);
   if (typeof env.PR_NUMBER !== 'string' || !PR_RE.test(env.PR_NUMBER)) throw new Error('PR_NUMBER is missing or malformed');
@@ -279,6 +282,7 @@ export async function run({ env, fetchImpl = globalThis.fetch, log = console.log
     return { skipped: 'state' };
   }
   const head = pr.head && pr.head.sha;
+  let result;
   try {
     const recorders = parseRecorders(env.A38_RELEASE_RECORDERS);
     const comments = await listAll(request, `/repos/${repo}/issues/${number}/comments`);
@@ -287,11 +291,12 @@ export async function run({ env, fetchImpl = globalThis.fetch, log = console.log
     const current = await currentStatus(request, repo, head);
     if (current && current.state === outcome.state && current.description === outcome.description) {
       log(`${CONTEXT} on ${head}: ${outcome.state}, unchanged (${outcome.description})`);
-      return { ...outcome, posted: false };
+      result = { ...outcome, posted: false };
+    } else {
+      await postStatus(request, repo, head, outcome.state, outcome.description, env.RUN_URL);
+      log(`${CONTEXT} on ${head}: ${outcome.state} (${outcome.description})`);
+      result = { ...outcome, posted: true };
     }
-    await postStatus(request, repo, head, outcome.state, outcome.description, env.RUN_URL);
-    log(`${CONTEXT} on ${head}: ${outcome.state} (${outcome.description})`);
-    return { ...outcome, posted: true };
   } catch (error) {
     if (typeof head === 'string' && SHA_RE.test(head)) {
       try {
@@ -302,6 +307,10 @@ export async function run({ env, fetchImpl = globalThis.fetch, log = console.log
     }
     throw error;
   }
+  if (env.GITHUB_EVENT_NAME === 'pull_request' && result.state !== 'success') {
+    throw new Error(`${CONTEXT} does not pass for ${head} (${result.description}); re-run this job after the records`);
+  }
+  return result;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

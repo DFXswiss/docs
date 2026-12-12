@@ -9,6 +9,10 @@
 # the source GitHub Actions. The gate holds only with the ruleset "Require workflows to pass" on main, pinned to this
 # file on the default branch (CONTRIBUTING.md); where that ruleset is unavailable, the gate does not hold against it.
 #
+# Verdict: on the release pull request's own pull_request event the job `evaluate` fails when the gate does not pass
+# for the head, so the ruleset "Require workflows to pass" carries the verdict; after the records arrive a person
+# re-runs that failed job. Every other trigger only posts the status and ends green.
+#
 # Fail-closed: the required check of main is the status, not these jobs. A head without a run has no status, so the
 # check stays pending and the merge stays blocked. The schedule evaluates every open pull request into main again, so a
 # later fail record, a deleted record or a changed recorder list withdraws a success without a comment event.
