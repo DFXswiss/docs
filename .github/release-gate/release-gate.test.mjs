@@ -55,6 +55,14 @@ describe('hasMalformedRecord', () => {
     assert.equal(hasMalformedRecord(record('release-review', HEAD.toUpperCase())), true);
   });
 
+  it('finds a marker the record frame does not match at all, next to valid records', () => {
+    const unframed = '<!-- A38-RELEASE-RECORD:v1 { -->';
+    assert.equal(hasMalformedRecord(`${BOTH}\n${unframed}`), true);
+    assert.equal(hasMalformedRecord(`${unframed}\n${BOTH}`), true);
+    assert.equal(hasMalformedRecord(`${unframed} ${record('release-review')}\n${record('cloudflare-security-review')}`), true);
+    assert.equal(hasMalformedRecord('<!-- A38-RELEASE-RECORD:v1 -->'), true);
+  });
+
   it('finds nothing in well-formed records or without the marker', () => {
     assert.equal(hasMalformedRecord(BOTH), false);
     assert.equal(hasMalformedRecord(record('release-review', OTHER, 'fail')), false);
@@ -241,6 +249,14 @@ describe('evaluate', () => {
   it('blocks both kinds when a recorder comment with a good record also holds a broken one', () => {
     const body = `${BOTH}\n<!-- A38-RELEASE-RECORD:v1 not json -->`;
     assert.equal(judge([comment(1, 'alice', body)]).state, 'failure');
+  });
+
+  it('makes the whole comment malformed when an unframed marker stands next to valid records', () => {
+    for (const body of [`${BOTH}\n<!-- A38-RELEASE-RECORD:v1 { -->`, `<!-- A38-RELEASE-RECORD:v1 { --> ${BOTH}`]) {
+      const outcome = judge([comment(1, 'alice', body)]);
+      assert.deepEqual(outcome.results, { 'release-review': 'malformed', 'cloudflare-security-review': 'malformed' }, body);
+      assert.equal(outcome.state, 'failure', body);
+    }
   });
 
   it('lets no unlisted author block with a malformed record', () => {
