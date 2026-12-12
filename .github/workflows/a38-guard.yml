@@ -78,7 +78,7 @@ jobs:
     timeout-minutes: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.all_open)) && 45 || 4 }}
     steps:
       - name: dfx pr guard
-        uses: DFXswiss/agent/.github/actions/a38-guard@4893350b5f6317a3f04a7a2607b44e03187acc10
+        uses: DFXswiss/agent/.github/actions/a38-guard@0cfe11589ef4de25efc5acbd70884ab6360f64b1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
