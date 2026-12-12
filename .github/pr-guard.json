@@ -1,0 +1,17 @@
+{
+  "schema": "pr-guard/v1",
+  "a38": {
+    "enforce": [
+      "develop"
+    ],
+    "exclude": [
+      "main"
+    ],
+    "default": "enforce"
+  },
+  "auto_merge": {
+    "bases": [
+      "develop"
+    ]
+  }
+}
