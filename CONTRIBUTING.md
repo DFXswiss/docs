@@ -44,7 +44,11 @@ keys, on one line):
   write, maintain or admin access; and the comment was never edited (`updated_at` equals `created_at`) and was not
   posted through a GitHub App. The gate reads the list through the API from the default branch, so a list changed on
   a pull request's head does not count before it is merged. A missing or empty list lets no record count; the list
-  ships empty and the owner fills it. To correct a record, post a new comment.
+  ships empty and the owner fills it.
+- An edited comment, or one posted through a GitHub App, that holds a record for the head fails that kind, whoever
+  wrote it (`edited record - post a new record comment`): it never lets an older `pass` count again, and only a newer
+  unedited record replaces it. To correct a record, post a new comment; a maintainer removes an edited record comment
+  of someone else.
 - A newer record of a kind for the head replaces an older one (creation time, then comment ID); `fail` blocks, and a
   comment with both `pass` and `fail` of one kind counts as `fail`. Records of another head and malformed records do
   not count.

@@ -97,29 +97,42 @@ export function isCandidate(comment, recorders) {
   return recorders.has(comment.user.login.toLowerCase());
 }
 
+// A comment that was edited or posted through a GitHub App, whoever wrote it. Its records never count as pass.
+export function isTainted(comment) {
+  if (!comment) return false;
+  return comment.updated_at !== comment.created_at || comment.performed_via_github_app != null;
+}
+
 // The gate's decision for one head. comments: the issue comments of the pull request as the API returns them;
 // recorders: the lower-case logins of the default branch's recorder list; writers: the logins with write, maintain or
-// admin access. The newest counting comment (created_at, then id) that holds a record of a kind for this head decides
-// that kind; a comment with both pass and fail for one kind counts as fail.
+// admin access. The newest comment (created_at, then id) that holds a record of a kind for this head decides that kind:
+// a counting comment by its result (both pass and fail for one kind count as fail), and a tainted comment of any author
+// as `edited`, which fails the kind, so an edited record never lets an older pass count again; only a newer unedited
+// record replaces it.
 export function evaluate({ head, comments, recorders, writers }) {
   if (typeof head !== 'string' || !SHA_RE.test(head)) {
     return { state: 'failure', description: 'The head SHA of the pull request is unknown.', results: {} };
   }
   const results = {};
   for (const comment of [...comments].sort(compareComments)) {
-    if (!isCandidate(comment, recorders)) continue;
-    if (!writers.has(comment.user.login)) continue;
+    const tainted = isTainted(comment);
+    if (!tainted && !(isCandidate(comment, recorders) && writers.has(comment.user.login))) continue;
     const seen = new Map();
     for (const record of parseRecords(comment.body)) {
       if (record.head !== head) continue;
       if (!seen.has(record.kind)) seen.set(record.kind, new Set());
       seen.get(record.kind).add(record.result);
     }
-    for (const [kind, set] of seen) results[kind] = set.has('fail') ? 'fail' : 'pass';
+    for (const [kind, set] of seen) results[kind] = tainted ? 'edited' : set.has('fail') ? 'fail' : 'pass';
   }
   const passed = KINDS.every((kind) => results[kind] === 'pass');
+  const edited = KINDS.filter((kind) => results[kind] === 'edited').map((kind) => KIND_LABELS[kind]);
   const parts = KINDS.map((kind) => `${KIND_LABELS[kind]} ${results[kind] || 'missing'}`);
-  const description = `${head.slice(0, 12)}: ${parts.join(', ')}`;
+  const short = head.slice(0, 12);
+  const description =
+    edited.length > 0
+      ? `${short}: edited record - post a new record comment (${edited.join(', ')})`
+      : `${short}: ${parts.join(', ')}`;
   return { state: passed ? 'success' : 'failure', description, results };
 }
 

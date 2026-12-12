@@ -15,7 +15,12 @@ const SOURCE = readFileSync(join(HERE, 'release-gate.mjs'), 'utf8');
 
 export const MUTATIONS = [
   ['ignore the head of a record', 'if (record.head !== head) continue;', ''],
-  ['count every account as writer', 'if (!writers.has(comment.user.login)) continue;', ''],
+  ['count every account as writer', 'isCandidate(comment, recorders) && writers.has(comment.user.login)', 'isCandidate(comment, recorders)'],
+  ['ignore edited records of the head', 'return comment.updated_at !== comment.created_at || ', 'return '],
+  ['ignore app records of the head', ' || comment.performed_via_github_app != null;', ';'],
+  ['let an edited record pass', "tainted ? 'edited' :", "tainted ? 'pass' :"],
+  ['taint only counting comments', 'if (!tainted && !(isCandidate', 'if (!(isCandidate'],
+  ['describe an edited record like any other result', 'edited.length > 0', 'false'],
   ['count authors who are no User', "if (comment.user.type !== 'User') return false;", ''],
   ['count comments posted through an app', 'if (comment.performed_via_github_app != null) return false;', ''],
   ['count edited comments', 'if (comment.updated_at !== comment.created_at) return false;', ''],

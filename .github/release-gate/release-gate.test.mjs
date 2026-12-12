@@ -127,12 +127,55 @@ describe('evaluate', () => {
     }
   });
 
-  it('ignores an edited comment', () => {
-    assert.equal(judge([comment(1, 'alice', BOTH, { edited: true })]).state, 'failure');
+  it('fails an edited record comment as edited', () => {
+    const outcome = judge([comment(1, 'alice', BOTH, { edited: true })]);
+    assert.equal(outcome.state, 'failure');
+    assert.deepEqual(outcome.results, { 'release-review': 'edited', 'cloudflare-security-review': 'edited' });
+    assert.equal(
+      outcome.description,
+      `${HEAD.slice(0, 12)}: edited record - post a new record comment (release review, Cloudflare security review)`,
+    );
   });
 
-  it('ignores a comment posted through a GitHub App', () => {
-    assert.equal(judge([comment(1, 'alice', BOTH, { app: { id: 1, slug: 'helper' } })]).state, 'failure');
+  it('fails a record comment posted through a GitHub App as edited', () => {
+    const outcome = judge([comment(1, 'alice', BOTH, { app: { id: 1, slug: 'helper' } })]);
+    assert.equal(outcome.state, 'failure');
+    assert.equal(outcome.results['release-review'], 'edited');
+  });
+
+  it('never lets an older pass count again after a newer edited record', () => {
+    const comments = [comment(1, 'alice', BOTH), comment(2, 'bob', record('release-review', HEAD, 'fail'), { edited: true })];
+    const outcome = judge(comments);
+    assert.equal(outcome.state, 'failure');
+    assert.equal(outcome.results['release-review'], 'edited');
+    assert.equal(outcome.results['cloudflare-security-review'], 'pass');
+    assert.match(outcome.description, /edited record - post a new record comment \(release review\)$/);
+  });
+
+  it('never lets an older pass count again after a newer record posted through an app', () => {
+    const comments = [comment(1, 'alice', BOTH), comment(2, 'bob', record('release-review', HEAD, 'fail'), { app: { id: 1 } })];
+    assert.equal(judge(comments).state, 'failure');
+  });
+
+  it('fails the kind for an edited record of any author, also one without write access or not listed', () => {
+    for (const [login, type] of [['mallory', 'User'], ['helper', 'Bot']]) {
+      const comments = [comment(1, 'alice', BOTH), comment(2, login, record('cloudflare-security-review'), { type, edited: true })];
+      assert.equal(judge(comments).results['cloudflare-security-review'], 'edited', login);
+    }
+  });
+
+  it('lets a newer unedited record replace an edited one', () => {
+    const comments = [comment(1, 'alice', BOTH, { edited: true }), comment(2, 'bob', BOTH)];
+    assert.equal(judge(comments).state, 'success');
+  });
+
+  it('ignores an edited comment without a record of this head', () => {
+    const comments = [
+      comment(1, 'alice', BOTH),
+      comment(2, 'bob', 'A note.', { edited: true }),
+      comment(3, 'bob', record('release-review', OTHER, 'fail'), { edited: true }),
+    ];
+    assert.equal(judge(comments).state, 'success');
   });
 
   it('fails when a record says fail', () => {
