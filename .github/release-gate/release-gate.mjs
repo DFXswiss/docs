@@ -75,11 +75,11 @@ export function parseRecorders(value) {
   let logins;
   if (value.trim().startsWith('[')) {
     try {
+      // A value that starts with `[` parses to an array or throws.
       logins = JSON.parse(value);
     } catch {
       return new Set();
     }
-    if (!Array.isArray(logins)) return new Set();
   } else {
     logins = value.split(',').map((login) => login.trim());
   }

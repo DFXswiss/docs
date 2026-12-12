@@ -54,7 +54,6 @@ export const MUTATIONS = [
   ['count edited comments', 'if (comment.updated_at !== comment.created_at) return false;', ''],
   ['count authors not on the recorder list', 'return recorders.has(comment.user.login.toLowerCase());', 'return true;'],
   ['take the recorders from elsewhere than the variable', 'parseRecorders(env.A38_RELEASE_RECORDERS)', "parseRecorders('alice,bob,mallory')"],
-  ['accept a JSON value that is no list', 'if (!Array.isArray(logins)) return new Set();', ''],
   [
     'accept invalid recorder entries',
     "if (!logins.every((login) => typeof login === 'string' && LOGIN_RE.test(login))) return new Set();",
