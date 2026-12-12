@@ -124,26 +124,23 @@ export function taintOf(comment, recorders) {
 
 // The gate's decision for one head. comments: the issue comments of the pull request as the API returns them;
 // recorders: the lower-case logins of the recorder variable; writers: the logins with write, maintain or admin access.
-// Comments are read in order (created_at, then id). Per kind, each listed recorder's newest clean counting record for
-// this head is kept (a recorder corrects their own mistake with a newer record; both pass and fail for one kind in one
-// comment count as fail). A kind fails when any recorder's newest record is fail: a fail is never dropped, whatever
-// comes later, and another recorder's pass never overrides it. Otherwise it passes only when at least one recorder's
-// newest record is pass and newer than the newest taint. A taint (`edited` or `malformed`) is a comment of a listed
-// recorder that was edited, posted through a GitHub App or holds a record that does not parse, whatever it holds now,
-// so an edited, removed or unreadable fail record never lets an older pass count again; the kind then shows the reason
-// of the newest taint.
+// Comments are read in order (created_at, then id). Per kind, each listed recorder's newest entry counts. An entry is a
+// clean counting record for this head (pass or fail; both in one comment count as fail), or a tainted comment of that
+// recorder (`edited` or `malformed`: edited, posted through a GitHub App or holding a record that does not parse,
+// whatever it holds now), which blocks BOTH kinds for that recorder. A kind passes only when no recorder's newest entry
+// is fail or blocked and at least one is pass. So a fail is never dropped and another recorder's pass never overrides
+// it, and editing one's own fail record blocks instead of erasing it; a recorder lifts their own block with a newer
+// clean record of that kind. A blocked kind shows the reason of the newest block.
 export function evaluate({ head, comments, recorders, writers }) {
   if (typeof head !== 'string' || !SHA_RE.test(head)) {
     return { state: 'failure', description: 'The head SHA of the pull request is unknown.', results: {} };
   }
   const newest = new Map(KINDS.map((kind) => [kind, new Map()]));
-  let taintPos = -1;
-  let taintReason = null;
   [...comments].sort(compareComments).forEach((comment, pos) => {
     const taint = taintOf(comment, recorders);
     if (taint) {
-      taintPos = pos;
-      taintReason = taint;
+      const tainter = comment.user.login.toLowerCase();
+      for (const kind of KINDS) newest.get(kind).set(tainter, { result: taint, pos });
       return;
     }
     if (!(isCandidate(comment, recorders) && writers.has(comment.user.login))) return;
@@ -158,10 +155,11 @@ export function evaluate({ head, comments, recorders, writers }) {
   });
   const results = {};
   for (const kind of KINDS) {
-    const records = [...newest.get(kind).values()];
-    if (records.some((entry) => entry.result === 'fail')) results[kind] = 'fail';
-    else if (records.some((entry) => entry.result === 'pass' && entry.pos > taintPos)) results[kind] = 'pass';
-    else if (taintReason) results[kind] = taintReason;
+    const entries = [...newest.get(kind).values()];
+    const blocks = entries.filter((entry) => entry.result === 'edited' || entry.result === 'malformed');
+    if (entries.some((entry) => entry.result === 'fail')) results[kind] = 'fail';
+    else if (blocks.length > 0) results[kind] = blocks.reduce((a, b) => (b.pos > a.pos ? b : a)).result;
+    else if (entries.some((entry) => entry.result === 'pass')) results[kind] = 'pass';
   }
   const passed = KINDS.every((kind) => results[kind] === 'pass');
   const blockedBy = (taint) => KINDS.filter((kind) => results[kind] === taint).map((kind) => KIND_LABELS[kind]);

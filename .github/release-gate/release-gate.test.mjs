@@ -208,26 +208,39 @@ describe('evaluate', () => {
     assert.equal(outcome.state, 'failure');
   });
 
-  it('clears a block only per kind, by a newer clean counting record of that kind', () => {
+  it('lets a recorder lift their own block per kind with a newer clean record of that kind', () => {
     const blocked = [comment(1, 'alice', BOTH), comment(2, 'bob', 'A note.', { edited: true })];
-    const one = judge([...blocked, comment(3, 'alice', record('release-review'))]);
+    const one = judge([...blocked, comment(3, 'bob', record('release-review'))]);
     assert.deepEqual(one.results, { 'release-review': 'pass', 'cloudflare-security-review': 'edited' });
     assert.equal(one.state, 'failure');
     assert.match(one.description, /edited record - post a new record comment \(Cloudflare security review\)$/);
-    const both = judge([...blocked, comment(3, 'alice', record('release-review')), comment(4, 'bob', record('cloudflare-security-review'))]);
+    const both = judge([...blocked, comment(3, 'bob', record('release-review')), comment(4, 'bob', record('cloudflare-security-review'))]);
     assert.equal(both.state, 'success');
   });
 
-  it('does not clear a block by a record that does not count', () => {
+  it('does not lift a block by a record that does not count or by another recorder', () => {
     const blocked = [comment(1, 'alice', BOTH), comment(2, 'bob', 'A note.', { edited: true })];
     for (const [later, extra] of [
+      [comment(3, 'alice', BOTH), {}],
       [comment(3, 'carol', BOTH), { recorders: new Set(['alice', 'bob', 'carol']) }],
       [comment(3, 'mallory', BOTH), { writers: new Set(['alice', 'bob', 'mallory']) }],
-      [comment(3, 'alice', BOTH, { edited: true }), {}],
-      [comment(3, 'alice', record('release-review', OTHER)), {}],
+      [comment(3, 'bob', BOTH, { edited: true }), {}],
+      [comment(3, 'bob', record('release-review', OTHER)), {}],
     ]) {
       assert.equal(judge([...blocked, later], extra).state, 'failure', later.user.login);
     }
+  });
+
+  it("blocks instead of erasing a recorder's own edited fail (A fail, B pass, A edits own fail)", () => {
+    const comments = [comment(1, 'alice', record('release-review', HEAD, 'fail'), { edited: true }), comment(2, 'bob', BOTH)];
+    const outcome = judge(comments);
+    assert.equal(outcome.state, 'failure');
+    assert.deepEqual(outcome.results, { 'release-review': 'edited', 'cloudflare-security-review': 'edited' });
+  });
+
+  it('keeps a fail when another recorder is blocked as well', () => {
+    const comments = [comment(1, 'alice', record('release-review', HEAD, 'fail')), comment(2, 'bob', 'A note.', { edited: true })];
+    assert.equal(judge(comments).results['release-review'], 'fail');
   });
 
   it('blocks both kinds for a malformed record of a recorder, also one without write access', () => {
@@ -264,26 +277,24 @@ describe('evaluate', () => {
     assert.equal(judge(comments, { writers: new Set(['alice', 'mallory']) }).state, 'success');
   });
 
-  it('clears a malformed block by newer clean records', () => {
-    const comments = [comment(1, 'bob', '<!-- A38-RELEASE-RECORD:v1 broken -->'), comment(2, 'alice', BOTH)];
-    assert.equal(judge(comments).state, 'success');
+  it("lifts a malformed block only by the same recorder's newer clean records", () => {
+    const broken = comment(1, 'bob', '<!-- A38-RELEASE-RECORD:v1 broken -->');
+    assert.equal(judge([broken, comment(2, 'alice', BOTH)]).state, 'failure');
+    assert.equal(judge([broken, comment(2, 'bob', BOTH)]).state, 'success');
   });
 
-  it('names the reason of the newest block that still holds', () => {
-    const comments = [
-      comment(1, 'bob', 'A note.', { edited: true }),
-      comment(2, 'alice', record('release-review')),
-      comment(3, 'bob', '<!-- A38-RELEASE-RECORD:v1 broken -->'),
-      comment(4, 'alice', record('cloudflare-security-review')),
-      comment(5, 'bob', 'Another note.', { app: { id: 1 } }),
-      comment(6, 'alice', record('release-review')),
-    ];
-    const outcome = judge(comments);
-    assert.deepEqual(outcome.results, { 'release-review': 'pass', 'cloudflare-security-review': 'edited' });
-    assert.match(outcome.description, /: edited record - post a new record comment \(Cloudflare security review\)$/);
-    const mixed = judge(comments.slice(0, 3).concat([comment(4, 'alice', record('cloudflare-security-review'))]));
-    assert.deepEqual(mixed.results, { 'release-review': 'malformed', 'cloudflare-security-review': 'pass' });
-    assert.match(mixed.description, /: malformed record - post a new record comment \(release review\)$/);
+  it('names the reason of the newest block per kind', () => {
+    const edited = comment(1, 'alice', 'A note.', { edited: true });
+    const malformed = comment(2, 'bob', '<!-- A38-RELEASE-RECORD:v1 broken -->');
+    const both = judge([edited, malformed]);
+    assert.deepEqual(both.results, { 'release-review': 'malformed', 'cloudflare-security-review': 'malformed' });
+    const split = judge([edited, malformed, comment(3, 'bob', record('release-review'))]);
+    assert.deepEqual(split.results, { 'release-review': 'edited', 'cloudflare-security-review': 'malformed' });
+    assert.equal(
+      split.description,
+      `${HEAD.slice(0, 12)}: edited record - post a new record comment (release review); ` +
+        'malformed record - post a new record comment (Cloudflare security review)',
+    );
   });
 
   it('keeps a block that is newer than the clean record', () => {
@@ -304,9 +315,9 @@ describe('evaluate', () => {
     }
   });
 
-  it('lets a newer unedited record replace an edited one', () => {
-    const comments = [comment(1, 'alice', BOTH, { edited: true }), comment(2, 'bob', BOTH)];
-    assert.equal(judge(comments).state, 'success');
+  it("lets a recorder's newer unedited record replace their own edited one", () => {
+    assert.equal(judge([comment(1, 'alice', BOTH, { edited: true }), comment(2, 'alice', BOTH)]).state, 'success');
+    assert.equal(judge([comment(1, 'alice', BOTH, { edited: true }), comment(2, 'bob', BOTH)]).state, 'failure');
   });
 
   it('fails when a record says fail', () => {

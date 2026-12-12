@@ -45,24 +45,22 @@ keys, on one line):
   posted through a GitHub App. Only administrators change the variable; no file of any branch can name a recorder. An
   unset, empty or malformed variable lets no record count.
 - Any edited comment of a listed recorder, or any comment posted through a GitHub App in a recorder's name, blocks
-  both kinds (`edited record - post a new record comment`), whatever it holds now: the API cannot show the body before
-  the edit, so an edit that removed or broke a newer `fail` record never lets an older `pass` count again. A comment of
-  a listed recorder that carries the marker but holds a record that does not parse blocks both kinds the same way
-  (`malformed record - post a new record comment`). A block of a
-  kind is cleared by a newer clean (unedited, not App-posted) `pass` record of that kind from a listed recorder with
-  write access, unless a `fail` stands (below). To correct a record, post a new comment. Comments of anyone not listed
-  never count and never block, so a stranger cannot hold a release by posting and editing a comment.
+  both kinds for that recorder (`edited record - post a new record comment`), whatever it holds now: the API cannot
+  show the body before the edit, so editing one's own `fail` record blocks instead of erasing it. A comment of a
+  listed recorder that carries the marker but holds a record that does not parse blocks both kinds for that recorder
+  the same way (`malformed record - post a new record comment`). The recorder lifts their own block per kind with a
+  newer clean (unedited, not App-posted) record of that kind; another recorder's record never lifts it. Comments of
+  anyone not listed never count and never block, so a stranger cannot hold a release by posting and editing a comment.
 - On a `pull_request` event the job fails when the head it judged is not the event's head
   (`github.event.pull_request.head.sha`); the newer head gets its own event.
 - Residual gap, stated openly: a deleted comment leaves no trace. A token with write access to issues (a person with
-  write access, or a workflow token with `issues: write` on a branch) can delete a recorder's newer `fail` record so an
-  older `pass` counts again. An edit within the same second as the comment's creation keeps `updated_at` equal to
+  write access, or a workflow token with `issues: write` on a branch) can delete a recorder's newest `fail` record or
+  blocking comment, so that recorder's older entry counts again, or none, and the kind can pass. An edit within the same second as the comment's creation keeps `updated_at` equal to
   `created_at` and is invisible to the gate.
-- Per kind, each listed recorder's newest clean record for the head counts (creation time, then comment ID), so a
-  recorder corrects their own mistake with a newer record; a comment with both `pass` and `fail` of one kind counts
-  as `fail`. A kind fails while any recorder's newest record is `fail`: a `fail` is never dropped by a later taint, and
-  another recorder's `pass` never overrides it. Otherwise the kind passes only when at least one recorder's newest
-  record is `pass` and newer than the newest taint. Records of another head and malformed records do not count.
+- Per kind, each listed recorder's newest entry counts (creation time, then comment ID): a clean record for the head
+  (`pass` or `fail`; both in one comment count as `fail`) or a block (above). A recorder corrects their own mistake
+  with a newer record. The kind passes only when no recorder's newest entry is `fail` or blocked and at least one is
+  `pass`; another recorder's `pass` never overrides a `fail` or a block. Records of another head do not count.
 - The status is evaluated again on every event of the release pull request, on every created, edited or deleted
   comment that carries a record or carried one before an edit, every 15 minutes for every open pull request into `main` (so a later `fail` record, a
   deleted record or a changed recorder list withdraws a success without a comment event), and by hand on the default
