@@ -1,0 +1,38 @@
+{
+  "schema": "a38/v1",
+  "standard": "A38",
+  "documentation": "docs/a38.md",
+  "mode": "enforce",
+  "jobs": [
+    {
+      "id": "build",
+      "name": "Build the site",
+      "command": "npm ci && npm run build",
+      "timeout_s": 900,
+      "workflow": ".github/workflows/dev.yaml",
+      "job": "deploy"
+    }
+  ],
+  "exclusions": [
+    {
+      "workflow": ".github/workflows/prd.yaml",
+      "job": "deploy",
+      "reason": "Builds main and deploys it to the production Pages project after a release merge with deployment secrets; the build it runs is the same as the required build job, and the deployment is no pull-request test."
+    },
+    {
+      "workflow": ".github/workflows/auto-release-pr.yaml",
+      "job": "create-release-pr",
+      "reason": "Housekeeping on push to develop: opens the release pull request develop -> main when none is open; it tests nothing."
+    },
+    {
+      "workflow": ".github/workflows/a38-guard.yml",
+      "job": "guard",
+      "reason": "The A38 guard itself: audits the author report and review comments from the trusted default branch; it is no author test."
+    },
+    {
+      "workflow": ".github/workflows/a38-pr-event.yml",
+      "job": "event",
+      "reason": "Event signal of the release pull request develop -> main for the A38 guard; it has no permissions, checks out nothing and tests nothing."
+    }
+  ]
+}
