@@ -1,0 +1,49 @@
+# Pull-request event signal for dfx pr guard (docs/a38-guard.md of DFXswiss/agent, "Installation
+# without pull_request_target"). The guard (a38-guard.yml) lists its name "a38 pr event" under
+# workflow_run. It runs on pull_request with no permissions, checks out nothing and runs no
+# pull-request code; its completion starts the guard on the default branch.
+# No CI before Review 1 (ADR-902): it runs only for the bot-opened release pull request
+# develop -> main from this repository's own branch; every other pull request gets no run or a
+# skipped job, which takes no runner. GitHub compares the job condition without case, so the
+# first step compares in bash, with case, and fails a case variant of the release branch (such
+# as `Develop`) before anything else; the guard takes no failed run of event pull_request.
+
+name: a38 pr event
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions: {}
+
+# A newer event of the same pull request cancels the older signal; the guard skips a cancelled run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  event:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'develop' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: The pull request is the release pull request of this repository
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          # GitHub compares expressions without case (`Develop` passes the job condition); bash compares with case
+          if [ "$HEAD_REPO" != "$REPO" ] || [ "$HEAD_REF:$BASE_REF" != "develop:main" ]; then
+            echo "::error title=a38 pr event::${HEAD_REPO}:${HEAD_REF} -> ${BASE_REF} is no release pull request (names compare with case)"
+            exit 1
+          fi
+      - name: Signal the pull request event to the A38 guard
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+        run: echo "pull request ${PR_NUMBER} ${ACTION}"

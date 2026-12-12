@@ -54,6 +54,7 @@ module.exports = {
           "/en/privacy",
           "/en/imprint",
           "/en/faq",
+          "/en/wallet-exit",
         ],
       },
       {
@@ -65,6 +66,7 @@ module.exports = {
           "/de/privacy",
           "/de/imprint",
           "/de/faq",
+          "/de/wallet-exit",
         ],
       },
       {
@@ -76,6 +78,7 @@ module.exports = {
           "/fr/privacy",
           "/fr/imprint",
           "/fr/faq",
+          "/fr/wallet-exit",
         ],
       },
       {
@@ -87,6 +90,7 @@ module.exports = {
           "/it/privacy",
           "/it/imprint",
           "/it/faq",
+          "/it/wallet-exit",
         ],
       },
     ],

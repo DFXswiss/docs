@@ -5,3 +5,4 @@
 [Protection des données](https://docs.dfx.swiss/fr/privacy.html)  
 [Mentions légales](https://docs.dfx.swiss/fr/imprint.html)  
 [FAQ](https://docs.dfx.swiss/fr/faq.html)  
+[Ouvrir votre wallet DFX dans une autre application](https://docs.dfx.swiss/fr/wallet-exit.html)  
