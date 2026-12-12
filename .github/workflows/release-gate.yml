@@ -120,6 +120,7 @@ jobs:
           MODE: evaluate
           GITHUB_TOKEN: ${{ github.token }}
           A38_RELEASE_RECORDERS: ${{ vars.A38_RELEASE_RECORDERS }}
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ matrix.pr }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node .github/release-gate/release-gate.mjs

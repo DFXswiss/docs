@@ -149,13 +149,11 @@ describe('evaluate', () => {
     assert.equal(outcome.results['release-review'], 'edited');
   });
 
-  it('never lets an older pass count again after a newer edited record', () => {
+  it('never lets an older pass count again after a newer edited record: both kinds are blocked', () => {
     const comments = [comment(1, 'alice', BOTH), comment(2, 'bob', record('release-review', HEAD, 'fail'), { edited: true })];
     const outcome = judge(comments);
     assert.equal(outcome.state, 'failure');
-    assert.equal(outcome.results['release-review'], 'edited');
-    assert.equal(outcome.results['cloudflare-security-review'], 'pass');
-    assert.match(outcome.description, /edited record - post a new record comment \(release review\)$/);
+    assert.deepEqual(outcome.results, { 'release-review': 'edited', 'cloudflare-security-review': 'edited' });
   });
 
   it('never lets an older pass count again after a newer record posted through an app', () => {
@@ -163,11 +161,51 @@ describe('evaluate', () => {
     assert.equal(judge(comments).state, 'failure');
   });
 
-  it('fails the kind for an edited record of a listed recorder, also one without write access', () => {
-    const comments = [comment(1, 'alice', BOTH), comment(2, 'carol', record('cloudflare-security-review'), { edited: true })];
-    const extra = { recorders: new Set(['alice', 'carol']) };
-    assert.equal(judge(comments, extra).results['cloudflare-security-review'], 'edited');
-    assert.equal(judge(comments, extra).state, 'failure');
+  it('blocks both kinds for any edited comment of a recorder, whatever it holds now', () => {
+    for (const body of [
+      'A note.',
+      `<!-- A38-RELEASE-RECORD:v1 {"kind":"release-review","head":"${HEAD}","result":"fail" -->`,
+      record('release-review', OTHER, 'fail'),
+      record('release-review', HEAD, 'pass'),
+    ]) {
+      const outcome = judge([comment(1, 'alice', BOTH), comment(2, 'bob', body, { edited: true })]);
+      assert.deepEqual(outcome.results, { 'release-review': 'edited', 'cloudflare-security-review': 'edited' }, body);
+      assert.equal(outcome.state, 'failure', body);
+    }
+  });
+
+  it('blocks both kinds for an edited comment of a listed recorder without write access', () => {
+    const comments = [comment(1, 'alice', BOTH), comment(2, 'carol', 'A note.', { edited: true })];
+    const outcome = judge(comments, { recorders: new Set(['alice', 'carol']) });
+    assert.deepEqual(outcome.results, { 'release-review': 'edited', 'cloudflare-security-review': 'edited' });
+    assert.equal(outcome.state, 'failure');
+  });
+
+  it('clears a block only per kind, by a newer clean counting record of that kind', () => {
+    const blocked = [comment(1, 'alice', BOTH), comment(2, 'bob', 'A note.', { edited: true })];
+    const one = judge([...blocked, comment(3, 'alice', record('release-review'))]);
+    assert.deepEqual(one.results, { 'release-review': 'pass', 'cloudflare-security-review': 'edited' });
+    assert.equal(one.state, 'failure');
+    assert.match(one.description, /edited record - post a new record comment \(Cloudflare security review\)$/);
+    const both = judge([...blocked, comment(3, 'alice', record('release-review')), comment(4, 'bob', record('cloudflare-security-review'))]);
+    assert.equal(both.state, 'success');
+  });
+
+  it('does not clear a block by a record that does not count', () => {
+    const blocked = [comment(1, 'alice', BOTH), comment(2, 'bob', 'A note.', { edited: true })];
+    for (const [later, extra] of [
+      [comment(3, 'carol', BOTH), { recorders: new Set(['alice', 'bob', 'carol']) }],
+      [comment(3, 'mallory', BOTH), { writers: new Set(['alice', 'bob', 'mallory']) }],
+      [comment(3, 'alice', BOTH, { edited: true }), {}],
+      [comment(3, 'alice', record('release-review', OTHER)), {}],
+    ]) {
+      assert.equal(judge([...blocked, later], extra).state, 'failure', later.user.login);
+    }
+  });
+
+  it('keeps a block that is newer than the clean record', () => {
+    const comments = [comment(1, 'alice', BOTH), comment(2, 'bob', BOTH), comment(3, 'alice', 'A note.', { app: { id: 1 } })];
+    assert.equal(judge(comments).state, 'failure');
   });
 
   it('lets no unlisted author block a kind with an edited or app-posted record', () => {
@@ -185,15 +223,6 @@ describe('evaluate', () => {
 
   it('lets a newer unedited record replace an edited one', () => {
     const comments = [comment(1, 'alice', BOTH, { edited: true }), comment(2, 'bob', BOTH)];
-    assert.equal(judge(comments).state, 'success');
-  });
-
-  it('ignores an edited comment without a record of this head', () => {
-    const comments = [
-      comment(1, 'alice', BOTH),
-      comment(2, 'bob', 'A note.', { edited: true }),
-      comment(3, 'bob', record('release-review', OTHER, 'fail'), { edited: true }),
-    ];
     assert.equal(judge(comments).state, 'success');
   });
 
@@ -319,6 +348,7 @@ const ENV = {
   GITHUB_EVENT_NAME: 'issue_comment',
   GITHUB_REF: 'refs/heads/trunk',
   A38_RELEASE_RECORDERS: 'alice,bob',
+  EVENT_HEAD_SHA: HEAD,
   RUN_URL: 'https://example.test/run/1',
 };
 const OPEN_INTO_MAIN = { state: 'open', base: { ref: 'main' }, head: { sha: HEAD, ref: 'develop' } };
@@ -483,6 +513,23 @@ describe('run', () => {
     const env = { ...ENV, GITHUB_EVENT_NAME: 'pull_request' };
     const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'write' } });
     assert.equal((await gate(gh, env)).state, 'success');
+  });
+
+  it('fails a pull_request run whose event head is not the judged head, without a status', async () => {
+    for (const eventHead of [OTHER, undefined, '']) {
+      const env = { ...ENV, GITHUB_EVENT_NAME: 'pull_request', EVENT_HEAD_SHA: eventHead };
+      const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'write' } });
+      await assert.rejects(gate(gh, env), /the head moved/, String(eventHead));
+      assert.deepEqual(gh.statuses, []);
+    }
+  });
+
+  it('ignores the event head on every other trigger', async () => {
+    for (const event of ['issue_comment', 'schedule', 'workflow_dispatch']) {
+      const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'write' } });
+      const outcome = await gate(gh, { ...ENV, GITHUB_EVENT_NAME: event, EVENT_HEAD_SHA: '' });
+      assert.equal(outcome.state, 'success', event);
+    }
   });
 
   it('ends the run of every other trigger green when the gate does not pass', async () => {

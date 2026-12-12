@@ -44,10 +44,17 @@ keys, on one line):
   has write, maintain or admin access; and the comment was never edited (`updated_at` equals `created_at`) and was not
   posted through a GitHub App. Only administrators change the variable; no file of any branch can name a recorder. An
   unset, empty or malformed variable lets no record count.
-- An edited comment of a listed recorder, or one posted through a GitHub App in a recorder's name, that holds a record
-  for the head fails that kind (`edited record - post a new record comment`): it never lets an older `pass` count
-  again, and only a newer unedited record replaces it. To correct a record, post a new comment. Comments of anyone
-  not listed never count and never block a kind, so a stranger cannot hold a release by posting and editing a record.
+- Any edited comment of a listed recorder, or any comment posted through a GitHub App in a recorder's name, blocks
+  both kinds (`edited record - post a new record comment`), whatever it holds now: the API cannot show the body before
+  the edit, so an edit that removed or broke a newer `fail` record never lets an older `pass` count again. A block of a
+  kind is cleared by a newer clean (unedited, not App-posted) record of that kind from a listed recorder with write
+  access. To correct a record, post a new comment. Comments of anyone not listed never count and never block, so a
+  stranger cannot hold a release by posting and editing a comment.
+- On a `pull_request` event the job fails when the head it judged is not the event's head
+  (`github.event.pull_request.head.sha`); the newer head gets its own event.
+- Residual gap, stated openly: a deleted comment leaves no trace. A token with write access to issues (a person with
+  write access, or a workflow token with `issues: write` on a branch) can delete a recorder's newer `fail` record so an
+  older `pass` counts again.
 - A newer record of a kind for the head replaces an older one (creation time, then comment ID); `fail` blocks, and a
   comment with both `pass` and `fail` of one kind counts as `fail`. Records of another head and malformed records do
   not count.

@@ -104,8 +104,9 @@ export function isCandidate(comment, recorders) {
   return recorders.has(comment.user.login.toLowerCase());
 }
 
-// A comment of a listed recorder that was edited or posted through a GitHub App. Its records never count as pass.
-// Comments of anyone else never taint a kind, so a stranger cannot block a release by posting and editing a record.
+// A comment of a listed recorder that was edited or posted through a GitHub App, whatever it holds now: the API cannot
+// show the body before an edit, so it may have held a fail record that the edit removed or broke. Comments of anyone
+// else never taint, so a stranger cannot block a release by posting and editing a comment.
 export function isTainted(comment, recorders) {
   if (!comment || !comment.user || typeof comment.user.login !== 'string') return false;
   if (!recorders.has(comment.user.login.toLowerCase())) return false;
@@ -114,25 +115,28 @@ export function isTainted(comment, recorders) {
 
 // The gate's decision for one head. comments: the issue comments of the pull request as the API returns them;
 // recorders: the lower-case logins of the default branch's recorder list; writers: the logins with write, maintain or
-// admin access. The newest comment (created_at, then id) that holds a record of a kind for this head decides that kind:
-// a counting comment by its result (both pass and fail for one kind count as fail), and a tainted comment of a listed
-// recorder as `edited`, which fails the kind, so an edited record never lets an older pass count again; only a newer
-// unedited record replaces it.
+// admin access. Comments are read in order (created_at, then id). A tainted comment of a listed recorder sets both
+// kinds to `edited`, which fails them, whatever it holds now, so an edited or removed fail record never lets an older
+// pass count again. A later counting comment with a record of a kind for this head sets that kind to its result (both
+// pass and fail for one kind count as fail), which also clears an `edited` block of that kind.
 export function evaluate({ head, comments, recorders, writers }) {
   if (typeof head !== 'string' || !SHA_RE.test(head)) {
     return { state: 'failure', description: 'The head SHA of the pull request is unknown.', results: {} };
   }
   const results = {};
   for (const comment of [...comments].sort(compareComments)) {
-    const tainted = isTainted(comment, recorders);
-    if (!tainted && !(isCandidate(comment, recorders) && writers.has(comment.user.login))) continue;
+    if (isTainted(comment, recorders)) {
+      for (const kind of KINDS) results[kind] = 'edited';
+      continue;
+    }
+    if (!(isCandidate(comment, recorders) && writers.has(comment.user.login))) continue;
     const seen = new Map();
     for (const record of parseRecords(comment.body)) {
       if (record.head !== head) continue;
       if (!seen.has(record.kind)) seen.set(record.kind, new Set());
       seen.get(record.kind).add(record.result);
     }
-    for (const [kind, set] of seen) results[kind] = tainted ? 'edited' : set.has('fail') ? 'fail' : 'pass';
+    for (const [kind, set] of seen) results[kind] = set.has('fail') ? 'fail' : 'pass';
   }
   const passed = KINDS.every((kind) => results[kind] === 'pass');
   const edited = KINDS.filter((kind) => results[kind] === 'edited').map((kind) => KIND_LABELS[kind]);
@@ -282,6 +286,9 @@ export async function run({ env, fetchImpl = globalThis.fetch, log = console.log
     return { skipped: 'state' };
   }
   const head = pr.head && pr.head.sha;
+  if (env.GITHUB_EVENT_NAME === 'pull_request' && env.EVENT_HEAD_SHA !== head) {
+    throw new Error(`the head moved: the event names ${env.EVENT_HEAD_SHA}, the pull request is at ${head}`);
+  }
   let result;
   try {
     const recorders = parseRecorders(env.A38_RELEASE_RECORDERS);
