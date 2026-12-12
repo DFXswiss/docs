@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { CONTEXT, evaluate, listTargets, parseRecorders, parseRecords, run } from './release-gate.mjs';
+import { CONTEXT, evaluate, hasMalformedRecord, listTargets, parseRecorders, parseRecords, run } from './release-gate.mjs';
 
 const HEAD = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -42,6 +42,25 @@ describe('parseRecords', () => {
     ];
     for (const body of bodies) assert.deepEqual(parseRecords(body), [], body);
     assert.deepEqual(parseRecords(undefined), []);
+  });
+});
+
+describe('hasMalformedRecord', () => {
+  const BROKEN = `<!-- A38-RELEASE-RECORD:v1 {"kind":"release-review","head":"${HEAD}","result":"fail" -->`;
+
+  it('finds a marker that does not parse', () => {
+    assert.equal(hasMalformedRecord(BROKEN), true);
+    assert.equal(hasMalformedRecord(`${BOTH}\n${BROKEN}`), true);
+    assert.equal(hasMalformedRecord('The A38-RELEASE-RECORD:v1 line is missing.'), true);
+    assert.equal(hasMalformedRecord(record('release-review', HEAD.toUpperCase())), true);
+  });
+
+  it('finds nothing in well-formed records or without the marker', () => {
+    assert.equal(hasMalformedRecord(BOTH), false);
+    assert.equal(hasMalformedRecord(record('release-review', OTHER, 'fail')), false);
+    assert.equal(hasMalformedRecord('A note.'), false);
+    assert.equal(hasMalformedRecord(`<!-- A38-RELEASE-RECORD:v2 {"kind":"release-review"} -->`), false);
+    assert.equal(hasMalformedRecord(undefined), false);
   });
 });
 
@@ -203,6 +222,54 @@ describe('evaluate', () => {
     }
   });
 
+  it('blocks both kinds for a malformed record of a recorder, also one without write access', () => {
+    const broken = `<!-- A38-RELEASE-RECORD:v1 {"kind":"release-review","head":"${HEAD}","result":"fail" -->`;
+    for (const [login, extra] of [
+      ['bob', {}],
+      ['carol', { recorders: new Set(['alice', 'bob', 'carol']) }],
+    ]) {
+      const outcome = judge([comment(1, 'alice', BOTH), comment(2, login, broken)], extra);
+      assert.deepEqual(outcome.results, { 'release-review': 'malformed', 'cloudflare-security-review': 'malformed' }, login);
+      assert.equal(outcome.state, 'failure', login);
+      assert.equal(
+        outcome.description,
+        `${HEAD.slice(0, 12)}: malformed record - post a new record comment (release review, Cloudflare security review)`,
+      );
+    }
+  });
+
+  it('blocks both kinds when a recorder comment with a good record also holds a broken one', () => {
+    const body = `${BOTH}\n<!-- A38-RELEASE-RECORD:v1 not json -->`;
+    assert.equal(judge([comment(1, 'alice', body)]).state, 'failure');
+  });
+
+  it('lets no unlisted author block with a malformed record', () => {
+    const comments = [comment(1, 'alice', BOTH), comment(2, 'mallory', '<!-- A38-RELEASE-RECORD:v1 broken -->')];
+    assert.equal(judge(comments, { writers: new Set(['alice', 'mallory']) }).state, 'success');
+  });
+
+  it('clears a malformed block by newer clean records', () => {
+    const comments = [comment(1, 'bob', '<!-- A38-RELEASE-RECORD:v1 broken -->'), comment(2, 'alice', BOTH)];
+    assert.equal(judge(comments).state, 'success');
+  });
+
+  it('names the reason of the newest block that still holds', () => {
+    const comments = [
+      comment(1, 'bob', 'A note.', { edited: true }),
+      comment(2, 'alice', record('release-review')),
+      comment(3, 'bob', '<!-- A38-RELEASE-RECORD:v1 broken -->'),
+      comment(4, 'alice', record('cloudflare-security-review')),
+      comment(5, 'bob', 'Another note.', { app: { id: 1 } }),
+      comment(6, 'alice', record('release-review')),
+    ];
+    const outcome = judge(comments);
+    assert.deepEqual(outcome.results, { 'release-review': 'pass', 'cloudflare-security-review': 'edited' });
+    assert.match(outcome.description, /: edited record - post a new record comment \(Cloudflare security review\)$/);
+    const mixed = judge(comments.slice(0, 3).concat([comment(4, 'alice', record('cloudflare-security-review'))]));
+    assert.deepEqual(mixed.results, { 'release-review': 'malformed', 'cloudflare-security-review': 'pass' });
+    assert.match(mixed.description, /: malformed record - post a new record comment \(release review\)$/);
+  });
+
   it('keeps a block that is newer than the clean record', () => {
     const comments = [comment(1, 'alice', BOTH), comment(2, 'bob', BOTH), comment(3, 'alice', 'A note.', { app: { id: 1 } })];
     assert.equal(judge(comments).state, 'failure');
@@ -322,7 +389,7 @@ function fakeGitHub({
     if (method === 'GET' && permission) {
       const login = decodeURIComponent(permission[1]);
       permissionCalls.push(login);
-      if (fail.permission) return reply(500, { message: 'Server Error' });
+      if (fail.permission) return reply(500, { message: 'Server Error (upstream answered 404, HTTP 404 Not Found)' });
       if (!(login in permissions)) return reply(404, { message: 'Not Found' });
       return reply(200, { permission: permissions[login] });
     }
@@ -563,9 +630,10 @@ describe('run', () => {
     );
   });
 
-  it('posts error and fails when a permission cannot be read', async () => {
+  it('posts error and fails when a permission cannot be read, also when the HTTP 500 body mentions 404', async () => {
     const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], fail: { permission: true } });
     await assert.rejects(gate(gh), /answered 500/);
+    assert.deepEqual(gh.permissionCalls, ['alice']);
     assert.deepEqual(
       gh.statuses.map((s) => s.state),
       ['error'],

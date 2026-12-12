@@ -104,29 +104,39 @@ export function isCandidate(comment, recorders) {
   return recorders.has(comment.user.login.toLowerCase());
 }
 
-// A comment of a listed recorder that was edited or posted through a GitHub App, whatever it holds now: the API cannot
-// show the body before an edit, so it may have held a fail record that the edit removed or broke. Comments of anyone
-// else never taint, so a stranger cannot block a release by posting and editing a comment.
-export function isTainted(comment, recorders) {
-  if (!comment || !comment.user || typeof comment.user.login !== 'string') return false;
-  if (!recorders.has(comment.user.login.toLowerCase())) return false;
-  return comment.updated_at !== comment.created_at || comment.performed_via_github_app != null;
+// True when the body carries the marker more often than it holds well-formed records: a record that does not parse.
+export function hasMalformedRecord(body) {
+  if (typeof body !== 'string') return false;
+  return body.split(MARKER).length - 1 > parseRecords(body).length;
+}
+
+// Why a comment of a listed recorder blocks both kinds, or null. `edited`: edited or posted through a GitHub App,
+// whatever it holds now, since the API cannot show the body before an edit, so it may have held a fail record that the
+// edit removed or broke. `malformed`: it carries the marker but a record does not parse, so it may be a fail record the
+// gate cannot read. Comments of anyone else never taint, so a stranger cannot block a release.
+export function taintOf(comment, recorders) {
+  if (!comment || !comment.user || typeof comment.user.login !== 'string') return null;
+  if (!recorders.has(comment.user.login.toLowerCase())) return null;
+  if (comment.updated_at !== comment.created_at || comment.performed_via_github_app != null) return 'edited';
+  if (hasMalformedRecord(comment.body)) return 'malformed';
+  return null;
 }
 
 // The gate's decision for one head. comments: the issue comments of the pull request as the API returns them;
-// recorders: the lower-case logins of the default branch's recorder list; writers: the logins with write, maintain or
-// admin access. Comments are read in order (created_at, then id). A tainted comment of a listed recorder sets both
-// kinds to `edited`, which fails them, whatever it holds now, so an edited or removed fail record never lets an older
-// pass count again. A later counting comment with a record of a kind for this head sets that kind to its result (both
-// pass and fail for one kind count as fail), which also clears an `edited` block of that kind.
+// recorders: the lower-case logins of the recorder variable; writers: the logins with write, maintain or admin access.
+// Comments are read in order (created_at, then id). A tainted comment of a listed recorder sets both kinds to its taint
+// (`edited` or `malformed`), which fails them, whatever it holds now, so an edited, removed or unreadable fail record
+// never lets an older pass count again. A later counting comment with a record of a kind for this head sets that kind
+// to its result (both pass and fail for one kind count as fail), which also clears a block of that kind.
 export function evaluate({ head, comments, recorders, writers }) {
   if (typeof head !== 'string' || !SHA_RE.test(head)) {
     return { state: 'failure', description: 'The head SHA of the pull request is unknown.', results: {} };
   }
   const results = {};
   for (const comment of [...comments].sort(compareComments)) {
-    if (isTainted(comment, recorders)) {
-      for (const kind of KINDS) results[kind] = 'edited';
+    const taint = taintOf(comment, recorders);
+    if (taint) {
+      for (const kind of KINDS) results[kind] = taint;
       continue;
     }
     if (!(isCandidate(comment, recorders) && writers.has(comment.user.login))) continue;
@@ -139,13 +149,15 @@ export function evaluate({ head, comments, recorders, writers }) {
     for (const [kind, set] of seen) results[kind] = set.has('fail') ? 'fail' : 'pass';
   }
   const passed = KINDS.every((kind) => results[kind] === 'pass');
-  const edited = KINDS.filter((kind) => results[kind] === 'edited').map((kind) => KIND_LABELS[kind]);
+  const blockedBy = (taint) => KINDS.filter((kind) => results[kind] === taint).map((kind) => KIND_LABELS[kind]);
+  const edited = blockedBy('edited');
+  const malformed = blockedBy('malformed');
+  const notes = [];
+  if (edited.length > 0) notes.push(`edited record - post a new record comment (${edited.join(', ')})`);
+  if (malformed.length > 0) notes.push(`malformed record - post a new record comment (${malformed.join(', ')})`);
   const parts = KINDS.map((kind) => `${KIND_LABELS[kind]} ${results[kind] || 'missing'}`);
   const short = head.slice(0, 12);
-  const description =
-    edited.length > 0
-      ? `${short}: edited record - post a new record comment (${edited.join(', ')})`
-      : `${short}: ${parts.join(', ')}`;
+  const description = notes.length > 0 ? `${short}: ${notes.join('; ')}` : `${short}: ${parts.join(', ')}`;
   return { state: passed ? 'success' : 'failure', description, results };
 }
 
