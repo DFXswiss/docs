@@ -69,19 +69,30 @@ keys, on one line):
   has evaluated yet has no status: the required check stays pending and the merge stays blocked.
 - On the release pull request's own `pull_request` event (`develop` -> `main` from this repository) the job
   `evaluate` fails when the gate does not pass for the head, so the ruleset "Require workflows to pass" carries the
-  verdict. After the records arrive, a person re-runs that failed job (`gh run rerun <run id> --failed`); a record
-  comment alone turns only the status green. Every other trigger only posts the status and ends green.
+  verdict. The release pull request is opened with `GITHUB_TOKEN`, which starts no `pull_request` run, so at first
+  there is no job to re-run. A person therefore first creates an event on the current head (edit the title or the
+  text, or close and reopen the pull request), which starts the run; after the records arrive, the person re-runs that
+  run's failed job (`gh run rerun <run id> --failed`). A record comment alone turns only the status green. Every other
+  trigger only posts the status and ends green.
 - An error of the evaluation posts `error`, and a missing or failed run posts nothing; both block the merge. An
   unchanged result is not posted again. The job runs the gate's tests and its mutation check
   (`.github/release-gate/`) before each evaluation; it runs only for the release pull request (head `develop` of this
-  repository), for a comment with a record, on its schedule, or by hand, so a feature pull request still starts no
-  workflow.
+  repository, compared without case; `Main only from develop` rejects every other head), for a comment with a record,
+  on its schedule, or by hand, so a feature pull request starts no workflow of its own. A record comment on a pull
+  request into `develop` starts the jobs `targets` and `evaluate` for some seconds; they evaluate nothing and post no
+  status, since the pull request is not into `main`.
+- `.github/workflows/main-from-develop.yml` (check `Main only from develop`) runs on every pull request into `main`,
+  without a job condition, and fails unless the head is exactly `develop` of this repository (compared with case);
+  otherwise a pull request into `main` from another head would skip the release gate, and a skipped required workflow
+  counts as passed. It runs for seconds without checkout and without a secret. Like the gate, it has no run on a head
+  created with `GITHUB_TOKEN` until a person creates an event (above).
 - The workflow holds only `statuses: write` besides read scopes, checks out only `.github/release-gate` and reads the
   pull request through the API as data; a comment, scheduled or dispatched run uses the gate code of the default
   branch. It is independent of `a38-pr-event.yml` and the A38 guard, whose scope
   (`main` excluded) is unchanged.
 - The status alone can be forged: any account that can push a branch can add a workflow there that posts
   `Release gate (main)` with the source GitHub Actions. The administrators therefore set, all required: the status
-  check `Release gate (main)` on `main` with the expected source GitHub Actions; the ruleset "Require workflows to
-  pass" on `main`, pinned to `.github/workflows/release-gate.yml` on the default branch; and the variable
-  `A38_RELEASE_RECORDERS`. Where that ruleset is unavailable, the gate does not hold against a forged status.
+  checks `Release gate (main)` and `Main only from develop` on `main` with the expected source GitHub Actions; the
+  ruleset "Require workflows to pass" on `main`, pinned to `.github/workflows/release-gate.yml` and
+  `.github/workflows/main-from-develop.yml` on the default branch; and the variable `A38_RELEASE_RECORDERS`. Where
+  that ruleset is unavailable, the gate does not hold against a forged status.

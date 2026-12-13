@@ -10,8 +10,11 @@
 # file on the default branch (CONTRIBUTING.md); where that ruleset is unavailable, the gate does not hold against it.
 #
 # Verdict: on the release pull request's own pull_request event the job `evaluate` fails when the gate does not pass
-# for the head, so the ruleset "Require workflows to pass" carries the verdict; after the records arrive a person
-# re-runs that failed job. Every other trigger only posts the status and ends green.
+# for the head, so the ruleset "Require workflows to pass" carries the verdict. A head created with GITHUB_TOKEN (the
+# release pull request opened by the bot, or a push of a workflow) has no pull_request run, so there is no job to
+# re-run: a person first creates an event on the current head (edit the title or text, or close and reopen the pull
+# request), and after the records arrive re-runs that run's failed job. Every other trigger only posts the status and
+# ends green.
 #
 # Fail-closed: the required check of main is the status, not these jobs. A head without a run has no status, so the
 # check stays pending and the merge stays blocked. The schedule evaluates every open pull request into main again, so a
@@ -21,8 +24,11 @@
 # pull request in the same concurrency group, keyed by its number.
 #
 # No CI before Review 1 (ADR-902): the pull request event runs only for the release pull request (head develop of this
-# repository into main), and a comment only when it carries a release record. The jobs check out only
-# .github/release-gate and build or test nothing of the repository.
+# repository into main; GitHub compares the name without case, and the required check "Main only from develop" of
+# main-from-develop.yml rejects every other head), and a comment only when it carries a release record. A record comment
+# on a pull request into develop starts both jobs for some seconds: `evaluate` runs the gate's tests and posts no status
+# for a pull request that is not into main. The jobs check out only .github/release-gate and build or test nothing of
+# the repository.
 # It is independent of a38-pr-event.yml and the A38 guard, which listens to "a38 pr event" only.
 
 name: Release gate

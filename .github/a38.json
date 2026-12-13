@@ -30,6 +30,11 @@
       "reason": "The A38 guard itself: audits the author report and review comments from the trusted default branch; it is no author test."
     },
     {
+      "workflow": ".github/workflows/main-from-develop.yml",
+      "job": "only-develop",
+      "reason": "Main-branch source policy (head must be this repository's develop). A merge condition of main, no code or test suite."
+    },
+    {
       "workflow": ".github/workflows/release-gate.yml",
       "job": "targets",
       "reason": "Release gate of main: lists the pull requests into main the gate evaluates; housekeeping, no author test."
