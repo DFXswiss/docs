@@ -463,6 +463,7 @@ function fakeGitHub({
   current = null,
   pulls = [],
   prText = undefined,
+  statusAnswer = undefined,
   fail = {},
 }) {
   const statuses = [];
@@ -511,6 +512,8 @@ function fakeGitHub({
     }
     if (method === 'GET' && pathname === `/repos/o/r/commits/${HEAD}/status`) {
       if (fail.statusRead) return reply(500, { message: 'Server Error' });
+      if (typeof statusAnswer === 'string') return new Response(statusAnswer, { status: 200 });
+      if (statusAnswer !== undefined) return reply(200, statusAnswer);
       const list = current ? [{ context: 'other', state: 'success', description: '' }, current] : [];
       return reply(200, { statuses: list });
     }
@@ -813,6 +816,45 @@ describe('run', () => {
     }
   });
 
+  it('ignores a comment without user or without a string login, in judging and in permission lookups', async () => {
+    const odd = [
+      { id: 2, created_at: '2026-12-12T00:00:02Z', updated_at: '2026-12-12T00:00:02Z', user: null, body: record('release-review', HEAD, 'fail') },
+      { id: 3, created_at: '2026-12-12T00:00:03Z', updated_at: '2026-12-12T00:00:09Z', user: { login: 7, type: 'User' }, body: 'x' },
+    ];
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH), ...odd], permissions: { alice: 'write' } });
+    assert.equal((await gate(gh)).state, 'success');
+    assert.deepEqual(gh.permissionCalls, ['alice']);
+  });
+
+  it('asks no permission for a candidate comment whose body is no string', async () => {
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [{ ...comment(1, 'alice', BOTH), body: null }], permissions: { alice: 'write' } });
+    assert.equal((await gate(gh)).state, 'failure');
+    assert.deepEqual(gh.permissionCalls, []);
+  });
+
+  it('posts when the current status answer is no JSON or holds no statuses list', async () => {
+    for (const statusAnswer of ['not json', {}, { statuses: 'none' }]) {
+      const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [], statusAnswer });
+      assert.equal((await gate(gh)).posted, true, JSON.stringify(statusAnswer));
+      assert.equal(gh.statuses.length, 1);
+    }
+  });
+
+  it('skips empty entries in the statuses list', async () => {
+    const first = await gate(fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [] }));
+    const current = { context: CONTEXT, state: first.state, description: first.description };
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [], statusAnswer: { statuses: [null, { context: 'other' }, current] } });
+    assert.equal((await gate(gh)).posted, false);
+    assert.deepEqual(gh.statuses, []);
+  });
+
+  it('posts without target URL when RUN_URL is unset', async () => {
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [] });
+    await gate(gh, { ...ENV, RUN_URL: undefined });
+    assert.equal(gh.statuses.length, 1);
+    assert.equal('target_url' in gh.statuses[0], false);
+  });
+
   it('evaluates a dispatch only on the default branch', async () => {
     const options = { pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'write' } };
     const other = fakeGitHub(options);
@@ -940,6 +982,15 @@ describe('the script as a process', () => {
       const result = await runScript({ ...env, MODE: 'list' });
       assert.equal(result.code, 0, result.stderr);
       assert.equal(readFileSync(output, 'utf8'), 'prs=[7]\n');
+    });
+  });
+
+  it('prints the pull requests and exits 0 in list mode without GITHUB_OUTPUT', async () => {
+    await withServer(fakeGitHub({}), async (env, output) => {
+      const result = await runScript({ ...env, MODE: 'list', GITHUB_OUTPUT: '' });
+      assert.equal(result.code, 0, result.stderr);
+      assert.match(result.stdout, /Pull requests to evaluate: \[7\]/);
+      assert.throws(() => readFileSync(output, 'utf8'));
     });
   });
 

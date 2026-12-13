@@ -60,8 +60,8 @@ export function parseRecords(body) {
   return records;
 }
 
+// value is what JSON.parse made of the frame's `{...}`, so always a plain object.
 function isRecord(value) {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   if (Object.keys(value).sort().join(',') !== 'head,kind,result') return false;
   if (!KINDS.includes(value.kind)) return false;
   if (typeof value.head !== 'string' || !SHA_RE.test(value.head)) return false;
@@ -98,7 +98,7 @@ function compareComments(a, b) {
 // A comment whose records may count, apart from the write access: a User (no bot, organization or mannequin), listed
 // as recorder, never edited, not posted through a GitHub App.
 export function isCandidate(comment, recorders) {
-  if (!comment || !comment.user || typeof comment.user.login !== 'string') return false;
+  if (!comment.user || typeof comment.user.login !== 'string') return false;
   if (comment.user.type !== 'User') return false;
   if (comment.performed_via_github_app != null) return false;
   if (comment.updated_at !== comment.created_at) return false;
@@ -116,7 +116,7 @@ export function hasMalformedRecord(body) {
 // edit removed or broke. `malformed`: it carries the marker but a record does not parse, so it may be a fail record the
 // gate cannot read. Comments of anyone else never taint, so a stranger cannot block a release.
 export function taintOf(comment, recorders) {
-  if (!comment || !comment.user || typeof comment.user.login !== 'string') return null;
+  if (!comment.user || typeof comment.user.login !== 'string') return null;
   if (!recorders.has(comment.user.login.toLowerCase())) return null;
   if (comment.updated_at !== comment.created_at || comment.performed_via_github_app != null) return 'edited';
   if (hasMalformedRecord(comment.body)) return 'malformed';
