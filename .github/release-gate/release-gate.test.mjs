@@ -1,8 +1,26 @@
 // Tests of the release gate: node --test .github/release-gate/release-gate.test.mjs
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-import { CONTEXT, evaluate, hasMalformedRecord, listTargets, parseRecorders, parseRecords, run } from './release-gate.mjs';
+import {
+  CONTEXT,
+  describe as describeResults,
+  evaluate,
+  hasMalformedRecord,
+  listTargets,
+  parseRecorders,
+  parseRecords,
+  run,
+  statusDescription,
+} from './release-gate.mjs';
+
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'release-gate.mjs');
 
 const HEAD = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -69,6 +87,32 @@ describe('hasMalformedRecord', () => {
     assert.equal(hasMalformedRecord('A note.'), false);
     assert.equal(hasMalformedRecord(`<!-- A38-RELEASE-RECORD:v2 {"kind":"release-review"} -->`), false);
     assert.equal(hasMalformedRecord(undefined), false);
+  });
+});
+
+describe('describe and statusDescription', () => {
+  const values = ['pass', 'fail', 'edited', 'malformed', undefined];
+
+  it('stays within 140 characters for every combination of results, so the posted text is the compared text', () => {
+    for (const first of values) {
+      for (const second of values) {
+        const results = {};
+        if (first) results['release-review'] = first;
+        if (second) results['cloudflare-security-review'] = second;
+        const text = describeResults(HEAD, results);
+        assert.ok(text.length <= 140, `${first}/${second}: ${text.length}`);
+        assert.equal(statusDescription(text), text);
+        assert.ok(text.startsWith(`${HEAD.slice(0, 12)}: `), text);
+        assert.ok(!text.endsWith('...'), text);
+      }
+    }
+  });
+
+  it('cuts any longer text to exactly 140 characters', () => {
+    assert.equal(statusDescription('x'.repeat(200)), `${'x'.repeat(137)}...`);
+    assert.equal(statusDescription('y'.repeat(140)), 'y'.repeat(140));
+    assert.equal(statusDescription('y'.repeat(141)).length, 140);
+    assert.equal(statusDescription('short'), 'short');
   });
 });
 
@@ -292,9 +336,20 @@ describe('evaluate', () => {
     assert.deepEqual(split.results, { 'release-review': 'edited', 'cloudflare-security-review': 'malformed' });
     assert.equal(
       split.description,
-      `${HEAD.slice(0, 12)}: edited record - post a new record comment (release review); ` +
-        'malformed record - post a new record comment (Cloudflare security review)',
+      `${HEAD.slice(0, 12)}: edited record (release review), malformed record (Cloudflare security review) - ` +
+        'post a new record comment',
     );
+    assert.ok(split.description.length <= 140, String(split.description.length));
+  });
+
+  it('orders comments without a valid creation time by id', () => {
+    const undated = (id, body) => ({ id, created_at: 'not a date', updated_at: 'not a date', user: { login: 'alice', type: 'User' }, body });
+    const failLast = [undated(2, record('release-review', HEAD, 'fail')), undated(1, BOTH)];
+    assert.equal(judge(failLast).state, 'failure');
+    const passLast = [undated(2, BOTH), undated(1, record('release-review', HEAD, 'fail'))];
+    assert.equal(judge(passLast).state, 'success');
+    const noId = { created_at: undefined, updated_at: undefined, user: { login: 'alice', type: 'User' }, body: record('release-review', HEAD, 'fail') };
+    assert.equal(judge([noId, { ...noId, id: 1, body: BOTH }]).state, 'success');
   });
 
   it('keeps a block that is newer than the clean record', () => {
@@ -407,6 +462,7 @@ function fakeGitHub({
   defaultBranch = 'trunk',
   current = null,
   pulls = [],
+  prText = undefined,
   fail = {},
 }) {
   const statuses = [];
@@ -425,7 +481,10 @@ function fakeGitHub({
     calls.push(`${method} ${pathname}`);
     assert.equal(init.headers.Authorization, 'Bearer token');
     if (method === 'GET' && pathname === '/repos/o/r') return reply(200, { default_branch: defaultBranch });
-    if (method === 'GET' && pathname === '/repos/o/r/pulls/7') return reply(200, pr);
+    if (method === 'GET' && pathname === '/repos/o/r/pulls/7') {
+      if (prText !== undefined) return new Response(prText, { status: 200 });
+      return reply(200, pr);
+    }
     if (method === 'GET' && pathname === '/repos/o/r/pulls') {
       assert.equal(searchParams.get('state'), 'open');
       assert.equal(searchParams.get('base'), 'main');
@@ -438,6 +497,8 @@ function fakeGitHub({
     }
     if (method === 'GET' && pathname === '/repos/o/r/issues/7/comments') {
       if (fail.comments) return reply(502, { message: 'Bad Gateway' });
+      if (fail.commentsNoList) return reply(200, { message: 'no list' });
+      if (fail.endless) return reply(200, Array.from({ length: 100 }, (_, i) => comment(i + 1, 'carol', 'filler')));
       return page(comments, searchParams);
     }
     const permission = pathname.match(/^\/repos\/o\/r\/collaborators\/([^/]+)\/permission$/);
@@ -666,6 +727,92 @@ describe('run', () => {
     }
   });
 
+  it('fails a pull_request run for a pull request that is closed or not into main, instead of skipping', async () => {
+    const env = { ...ENV, GITHUB_EVENT_NAME: 'pull_request' };
+    for (const [pr, message] of [
+      [{ ...OPEN_INTO_MAIN, state: 'closed' }, /is not open/],
+      [{ ...OPEN_INTO_MAIN, base: { ref: 'develop' } }, /is not into main/],
+      [{ state: 'open', head: { sha: HEAD } }, /is not into main/],
+    ]) {
+      const gh = fakeGitHub({ pr, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'write' } });
+      await assert.rejects(gate(gh, env), message);
+      assert.deepEqual(gh.statuses, []);
+    }
+  });
+
+  it('skips a pull request without base on every other trigger', async () => {
+    const gh = fakeGitHub({ pr: { state: 'open', head: { sha: HEAD } } });
+    assert.deepEqual(await gate(gh), { skipped: 'base' });
+  });
+
+  it('fails for a pull request without a valid head SHA, without a status', async () => {
+    for (const head of [undefined, { ref: 'develop' }, { sha: 'abc' }]) {
+      const gh = fakeGitHub({ pr: { state: 'open', base: { ref: 'main' }, head }, comments: [comment(1, 'alice', BOTH)] });
+      await assert.rejects(gate(gh), /names no valid head SHA/);
+      assert.deepEqual(gh.statuses, []);
+    }
+  });
+
+  it('does not post a split block twice', async () => {
+    const comments = [
+      comment(1, 'alice', 'A note.', { edited: true }),
+      comment(2, 'bob', '<!-- A38-RELEASE-RECORD:v1 broken -->'),
+      comment(3, 'bob', record('release-review')),
+    ];
+    const first = fakeGitHub({ pr: OPEN_INTO_MAIN, comments, permissions: { bob: 'write' } });
+    assert.equal((await gate(first)).posted, true);
+    const posted = first.statuses[0];
+    assert.ok(posted.description.length <= 140);
+    const second = fakeGitHub({ pr: OPEN_INTO_MAIN, comments, permissions: { bob: 'write' }, current: { context: CONTEXT, ...posted } });
+    assert.equal((await gate(second)).posted, false);
+    assert.deepEqual(second.statuses, []);
+  });
+
+  it('does not post the same error status twice', async () => {
+    const first = fakeGitHub({ pr: OPEN_INTO_MAIN, fail: { comments: true } });
+    await assert.rejects(gate(first), /answered 502/);
+    const posted = first.statuses[0];
+    assert.equal(posted.state, 'error');
+    assert.ok(posted.description.length <= 140);
+    const second = fakeGitHub({ pr: OPEN_INTO_MAIN, fail: { comments: true }, current: { context: CONTEXT, ...posted } });
+    await assert.rejects(gate(second), /answered 502/);
+    assert.deepEqual(second.statuses, []);
+  });
+
+  it('fails for an answer that is not JSON or empty', async () => {
+    for (const prText of ['not json', '']) {
+      const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, prText });
+      await assert.rejects(gate(gh), /GET \/repos\/o\/r\/pulls\/7 answered 200/);
+    }
+  });
+
+  it('posts error and fails when the comments are no list', async () => {
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, fail: { commentsNoList: true } });
+    await assert.rejects(gate(gh), /answered no list/);
+    assert.deepEqual(
+      gh.statuses.map((s) => s.state),
+      ['error'],
+    );
+  });
+
+  it('posts error and fails beyond the last page it reads', async () => {
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, fail: { endless: true } });
+    await assert.rejects(gate(gh), /has more than 10000 items/);
+    assert.equal(gh.calls.filter((call) => call.endsWith('/comments')).length, 100);
+    assert.deepEqual(
+      gh.statuses.map((s) => s.state),
+      ['error'],
+    );
+  });
+
+  it('fails when the default branch of the repository is unknown', async () => {
+    for (const defaultBranch of ['', 'bad branch', null]) {
+      const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, defaultBranch });
+      await assert.rejects(gate(gh), /default branch of the repository is unknown/);
+      assert.deepEqual(gh.statuses, []);
+    }
+  });
+
   it('evaluates a dispatch only on the default branch', async () => {
     const options = { pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'write' } };
     const other = fakeGitHub(options);
@@ -724,6 +871,13 @@ describe('listTargets', () => {
     assert.deepEqual(await listTargets({ env, fetchImpl: gh.fetchImpl }), pulls.map((pr) => pr.number));
   });
 
+  it('lists only positive integer numbers', async () => {
+    const odd = [{ number: 1 }, { number: '2' }, { number: 2.5 }, { number: -1 }, { number: 0 }, { number: null }, {}, { number: 3 }];
+    const gh = fakeGitHub({ pulls: odd });
+    const env = { ...ENV, GITHUB_EVENT_NAME: 'schedule', PR_NUMBER: '' };
+    assert.deepEqual(await listTargets({ env, fetchImpl: gh.fetchImpl }), [1, 3]);
+  });
+
   it('names the event pull request otherwise', async () => {
     const gh = fakeGitHub({});
     assert.deepEqual(await listTargets({ env: ENV, fetchImpl: gh.fetchImpl }), [7]);
@@ -734,5 +888,108 @@ describe('listTargets', () => {
     const dispatch = { ...ENV, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/forged' };
     await assert.rejects(listTargets({ env: dispatch, fetchImpl: gh.fetchImpl }), /only on the default branch/);
     await assert.rejects(listTargets({ env: { ...ENV, PR_NUMBER: 'x' }, fetchImpl: gh.fetchImpl }), /malformed/);
+  });
+});
+
+// The script as the workflow runs it: a separate process against a local HTTP server that answers like fakeGitHub.
+async function serve(gh) {
+  const server = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = chunks.length > 0 ? Buffer.concat(chunks).toString('utf8') : undefined;
+    try {
+      const answer = await gh.fetchImpl(`http://fake${req.url}`, {
+        method: req.method,
+        headers: { Authorization: req.headers.authorization },
+        body,
+      });
+      res.writeHead(answer.status, { 'content-type': 'application/json' });
+      res.end(await answer.text());
+    } catch (error) {
+      res.writeHead(598, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ message: String(error) }));
+    }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { server, url: `http://127.0.0.1:${server.address().port}` };
+}
+
+function runScript(env) {
+  return new Promise((resolve) => {
+    execFile(process.execPath, [SCRIPT], { env: { PATH: process.env.PATH, ...env }, timeout: 30_000 }, (error, stdout, stderr) => {
+      resolve({ code: error ? error.code : 0, stdout, stderr });
+    });
+  });
+}
+
+describe('the script as a process', () => {
+  async function withServer(gh, body) {
+    const { server, url } = await serve(gh);
+    const dir = mkdtempSync(join(tmpdir(), 'release-gate-cli-'));
+    try {
+      const base = { ...ENV, GITHUB_API_URL: url, GITHUB_OUTPUT: join(dir, 'output') };
+      return await body(base, join(dir, 'output'));
+    } finally {
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('writes prs= for the event pull request in list mode and exits 0', async () => {
+    await withServer(fakeGitHub({}), async (env, output) => {
+      const result = await runScript({ ...env, MODE: 'list' });
+      assert.equal(result.code, 0, result.stderr);
+      assert.equal(readFileSync(output, 'utf8'), 'prs=[7]\n');
+    });
+  });
+
+  it('writes prs= for every open pull request into main on the schedule', async () => {
+    await withServer(fakeGitHub({ pulls: [{ number: 4 }, { number: 9 }] }), async (env, output) => {
+      const result = await runScript({ ...env, MODE: 'list', GITHUB_EVENT_NAME: 'schedule', PR_NUMBER: '' });
+      assert.equal(result.code, 0, result.stderr);
+      assert.equal(readFileSync(output, 'utf8'), 'prs=[4,9]\n');
+    });
+  });
+
+  it('posts the status and exits 0 in evaluate mode', async () => {
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', BOTH)], permissions: { alice: 'write' } });
+    await withServer(gh, async (env) => {
+      const result = await runScript({ ...env, MODE: 'evaluate' });
+      assert.equal(result.code, 0, result.stderr);
+      assert.deepEqual(
+        gh.statuses.map((s) => s.state),
+        ['success'],
+      );
+    });
+  });
+
+  it('exits 1 with an error annotation when the evaluation fails', async () => {
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, fail: { comments: true } });
+    await withServer(gh, async (env) => {
+      const result = await runScript({ ...env, MODE: 'evaluate' });
+      assert.equal(result.code, 1);
+      assert.match(result.stderr, /::error title=Release gate \(main\)::GET \/repos\/o\/r\/issues\/7\/comments/);
+      assert.deepEqual(
+        gh.statuses.map((s) => s.state),
+        ['error'],
+      );
+    });
+  });
+
+  it('exits 1 on the release pull request event when the gate does not pass', async () => {
+    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [] });
+    await withServer(gh, async (env) => {
+      const result = await runScript({ ...env, MODE: 'evaluate', GITHUB_EVENT_NAME: 'pull_request' });
+      assert.equal(result.code, 1);
+      assert.match(result.stderr, /does not pass/);
+    });
+  });
+
+  it('exits 1 in list mode for a malformed pull request number', async () => {
+    await withServer(fakeGitHub({}), async (env, output) => {
+      const result = await runScript({ ...env, MODE: 'list', PR_NUMBER: 'x' });
+      assert.equal(result.code, 1);
+      assert.throws(() => readFileSync(output, 'utf8'));
+    });
   });
 });

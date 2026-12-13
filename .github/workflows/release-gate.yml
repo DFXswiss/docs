@@ -9,12 +9,13 @@
 # the source GitHub Actions. The gate holds only with the ruleset "Require workflows to pass" on main, pinned to this
 # file on the default branch (CONTRIBUTING.md); where that ruleset is unavailable, the gate does not hold against it.
 #
-# Verdict: on the release pull request's own pull_request event the job `evaluate` fails when the gate does not pass
-# for the head, so the ruleset "Require workflows to pass" carries the verdict. A head created with GITHUB_TOKEN (the
-# release pull request opened by the bot, or a push of a workflow) has no pull_request run, so there is no job to
-# re-run: a person first creates an event on the current head (edit the title or text, or close and reopen the pull
-# request), and after the records arrive re-runs that run's failed job. Every other trigger only posts the status and
-# ends green.
+# Verdict: on the release pull request's own pull_request event the job `evaluate` never skips: it fails when the gate
+# does not pass for the head, and when the pull request is closed or not into main, so the ruleset "Require workflows to
+# pass" carries the verdict. A head created with GITHUB_TOKEN (the release pull request opened by the bot, or a push of
+# a workflow) has no pull_request run, so there is no job to re-run. A ruleset-required workflow runs only on opened,
+# synchronize and reopened, so a person first closes and reopens the pull request (or pushes a new commit); editing the
+# title or the text starts no required run. After the records arrive the person re-runs that run's failed job. Every
+# other trigger only posts the status and ends green.
 #
 # Fail-closed: the required check of main is the status, not these jobs. A head without a run has no status, so the
 # check stays pending and the merge stays blocked. The schedule evaluates every open pull request into main again, so a

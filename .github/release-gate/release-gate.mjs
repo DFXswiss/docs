@@ -29,6 +29,7 @@ export const MARKER = 'A38-RELEASE-RECORD:v1';
 export const KINDS = Object.freeze(['release-review', 'cloudflare-security-review']);
 export const PER_PAGE = 100;
 export const MAX_PAGES = 100;
+export const MAX_DESCRIPTION = 140;
 
 const KIND_LABELS = Object.freeze({
   'release-review': 'release review',
@@ -162,16 +163,33 @@ export function evaluate({ head, comments, recorders, writers }) {
     else if (entries.some((entry) => entry.result === 'pass')) results[kind] = 'pass';
   }
   const passed = KINDS.every((kind) => results[kind] === 'pass');
+  return { state: passed ? 'success' : 'failure', description: describe(head, results), results };
+}
+
+// A commit status description is at most 140 characters; every text the gate posts passes through here, so the text it
+// compares with the current status is exactly the text it posts.
+export function statusDescription(text) {
+  const value = String(text);
+  return value.length <= MAX_DESCRIPTION ? value : `${value.slice(0, MAX_DESCRIPTION - 3)}...`;
+}
+
+// The description of a result, at most 140 characters for every combination of results.
+export function describe(head, results) {
   const blockedBy = (taint) => KINDS.filter((kind) => results[kind] === taint).map((kind) => KIND_LABELS[kind]);
   const edited = blockedBy('edited');
   const malformed = blockedBy('malformed');
-  const notes = [];
-  if (edited.length > 0) notes.push(`edited record - post a new record comment (${edited.join(', ')})`);
-  if (malformed.length > 0) notes.push(`malformed record - post a new record comment (${malformed.join(', ')})`);
-  const parts = KINDS.map((kind) => `${KIND_LABELS[kind]} ${results[kind] || 'missing'}`);
-  const short = head.slice(0, 12);
-  const description = notes.length > 0 ? `${short}: ${notes.join('; ')}` : `${short}: ${parts.join(', ')}`;
-  return { state: passed ? 'success' : 'failure', description, results };
+  const short = String(head).slice(0, 12);
+  let text;
+  if (edited.length > 0 && malformed.length > 0) {
+    text = `${short}: edited record (${edited.join(', ')}), malformed record (${malformed.join(', ')}) - post a new record comment`;
+  } else if (edited.length > 0) {
+    text = `${short}: edited record - post a new record comment (${edited.join(', ')})`;
+  } else if (malformed.length > 0) {
+    text = `${short}: malformed record - post a new record comment (${malformed.join(', ')})`;
+  } else {
+    text = `${short}: ${KINDS.map((kind) => `${KIND_LABELS[kind]} ${results[kind] || 'missing'}`).join(', ')}`;
+  }
+  return statusDescription(text);
 }
 
 function createApi({ token, apiUrl, fetchImpl }) {
@@ -254,11 +272,17 @@ async function currentStatus(request, repo, sha) {
   return answer.json.statuses.find((status) => status && status.context === CONTEXT) || null;
 }
 
-async function postStatus(request, repo, sha, state, description, targetUrl) {
-  const body = { state, context: CONTEXT, description: description.slice(0, 140) };
+// Posts state and description on sha unless the newest status of CONTEXT already has exactly them; returns whether it
+// posted. The 1000 statuses GitHub keeps per commit and context are not filled by the sweep.
+async function postStatusIfChanged(request, repo, sha, state, text, targetUrl) {
+  const description = statusDescription(text);
+  const current = await currentStatus(request, repo, sha);
+  if (current && current.state === state && current.description === description) return false;
+  const body = { state, context: CONTEXT, description };
   if (targetUrl) body.target_url = targetUrl;
   const answer = await request('POST', `/repos/${repo}/statuses/${sha}`, body);
   if (!answer.ok) throw new Error(`POST /repos/${repo}/statuses/${sha} answered ${answer.status}`);
+  return true;
 }
 
 function checkEnv(env) {
@@ -291,27 +315,32 @@ export async function listTargets({ env, fetchImpl = globalThis.fetch }) {
 // Evaluates one pull request and posts the status on its current head when it differs from the newest one. Returns
 // the outcome, or { skipped } for a pull request that is not open or not into main (no status is posted for it). On a
 // pull_request event (the workflow runs it only for the release pull request develop -> main of this repository) it
-// throws after posting when the gate does not pass, so the job fails and the ruleset "Require workflows to pass"
-// carries the verdict; every other trigger only posts the status and ends green.
+// never skips: a pull request that is closed or not into main, a head without SHA or a moved head throws, and it throws
+// after posting when the gate does not pass, so the job fails and the ruleset "Require workflows to pass" carries the
+// verdict; every other trigger only posts the status and ends green.
 export async function run({ env, fetchImpl = globalThis.fetch, log = console.log }) {
   const repo = checkEnv(env);
   if (typeof env.PR_NUMBER !== 'string' || !PR_RE.test(env.PR_NUMBER)) throw new Error('PR_NUMBER is missing or malformed');
   const number = env.PR_NUMBER;
   const request = createApi({ token: env.GITHUB_TOKEN, apiUrl: env.GITHUB_API_URL, fetchImpl });
+  const onPullRequest = env.GITHUB_EVENT_NAME === 'pull_request';
 
   const defaultBranch = await getDefaultBranch(request, repo);
   checkDispatchRef(env, defaultBranch);
   const pr = await getJson(request, `/repos/${repo}/pulls/${number}`);
   if (!pr.base || pr.base.ref !== 'main') {
+    if (onPullRequest) throw new Error(`pull request #${number} is not into main; the gate does not pass`);
     log(`Pull request #${number} is not into main: nothing to gate.`);
     return { skipped: 'base' };
   }
   if (pr.state !== 'open') {
+    if (onPullRequest) throw new Error(`pull request #${number} is not open; the gate does not pass`);
     log(`Pull request #${number} is not open: nothing to gate.`);
     return { skipped: 'state' };
   }
   const head = pr.head && pr.head.sha;
-  if (env.GITHUB_EVENT_NAME === 'pull_request' && env.EVENT_HEAD_SHA !== head) {
+  if (typeof head !== 'string' || !SHA_RE.test(head)) throw new Error(`pull request #${number} names no valid head SHA`);
+  if (onPullRequest && env.EVENT_HEAD_SHA !== head) {
     throw new Error(`the head moved: the event names ${env.EVENT_HEAD_SHA}, the pull request is at ${head}`);
   }
   let result;
@@ -320,26 +349,18 @@ export async function run({ env, fetchImpl = globalThis.fetch, log = console.log
     const comments = await listAll(request, `/repos/${repo}/issues/${number}/comments`);
     const writers = await findWriters(request, repo, comments, recorders);
     const outcome = evaluate({ head, comments, recorders, writers });
-    const current = await currentStatus(request, repo, head);
-    if (current && current.state === outcome.state && current.description === outcome.description) {
-      log(`${CONTEXT} on ${head}: ${outcome.state}, unchanged (${outcome.description})`);
-      result = { ...outcome, posted: false };
-    } else {
-      await postStatus(request, repo, head, outcome.state, outcome.description, env.RUN_URL);
-      log(`${CONTEXT} on ${head}: ${outcome.state} (${outcome.description})`);
-      result = { ...outcome, posted: true };
-    }
+    const posted = await postStatusIfChanged(request, repo, head, outcome.state, outcome.description, env.RUN_URL);
+    log(`${CONTEXT} on ${head}: ${outcome.state}${posted ? '' : ', unchanged'} (${outcome.description})`);
+    result = { ...outcome, posted };
   } catch (error) {
-    if (typeof head === 'string' && SHA_RE.test(head)) {
-      try {
-        await postStatus(request, repo, head, 'error', `The release gate failed: ${error.message}`, env.RUN_URL);
-      } catch {
-        // No status at all keeps the required check pending, which blocks the merge as well.
-      }
+    try {
+      await postStatusIfChanged(request, repo, head, 'error', `The release gate failed: ${error.message}`, env.RUN_URL);
+    } catch {
+      // No status at all keeps the required check pending, which blocks the merge as well.
     }
     throw error;
   }
-  if (env.GITHUB_EVENT_NAME === 'pull_request' && result.state !== 'success') {
+  if (onPullRequest && result.state !== 'success') {
     throw new Error(`${CONTEXT} does not pass for ${head} (${result.description}); re-run this job after the records`);
   }
   return result;
