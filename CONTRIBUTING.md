@@ -56,7 +56,12 @@ keys, on one line):
 - Residual gap, stated openly: a deleted comment leaves no trace. A token with write access to issues (a person with
   write access, or a workflow token with `issues: write` on a branch) can delete a recorder's newest `fail` record or
   blocking comment, so that recorder's older entry counts again, or none, and the kind can pass. An edit within the same second as the comment's creation keeps `updated_at` equal to
-  `created_at` and is invisible to the gate.
+  `created_at` and is invisible to the gate. After the required `pull_request` run of a head passed, later records (a
+  new `fail`, a block) change only the commit status `Release gate (main)`, which can be forged; the passed required
+  run stays green. The person who merges therefore checks that status at merge time, or closes and reopens the pull
+  request so the required run judges the records again.
+- All judging runs of a pull request, the release pull request's own `pull_request` run included, share one
+  concurrency group keyed by its number, so an older result never overwrites a newer one.
 - Per kind, each listed recorder's newest entry counts (creation time, then comment ID): a clean record for the head
   (`pass` or `fail`; both in one comment count as `fail`) or a block (above). A recorder corrects their own mistake
   with a newer record. The kind passes only when no recorder's newest entry is `fail` or blocked and at least one is
