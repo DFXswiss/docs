@@ -342,6 +342,15 @@ describe('evaluate', () => {
     assert.ok(split.description.length <= 140, String(split.description.length));
   });
 
+  it('names the newest block also when an earlier-seen recorder holds it', () => {
+    const comments = [
+      comment(1, 'alice', BOTH),
+      comment(2, 'bob', 'A note.', { edited: true }),
+      comment(3, 'alice', '<!-- A38-RELEASE-RECORD:v1 broken -->'),
+    ];
+    assert.deepEqual(judge(comments).results, { 'release-review': 'malformed', 'cloudflare-security-review': 'malformed' });
+  });
+
   it('orders comments without a valid creation time by id', () => {
     const undated = (id, body) => ({ id, created_at: 'not a date', updated_at: 'not a date', user: { login: 'alice', type: 'User' }, body });
     const failLast = [undated(2, record('release-review', HEAD, 'fail')), undated(1, BOTH)];

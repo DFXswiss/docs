@@ -88,11 +88,16 @@ export function parseRecorders(value) {
   return new Set(logins.map((login) => login.toLowerCase()));
 }
 
+// Creation time, then id; a missing or invalid value sorts as 0.
+function sortKey(comment) {
+  return [Date.parse(comment.created_at) || 0, Number(comment.id) || 0];
+}
+
 function compareComments(a, b) {
-  const ta = Date.parse(a.created_at) || 0;
-  const tb = Date.parse(b.created_at) || 0;
+  const [ta, ia] = sortKey(a);
+  const [tb, ib] = sortKey(b);
   if (ta !== tb) return ta - tb;
-  return (Number(a.id) || 0) - (Number(b.id) || 0);
+  return ia - ib;
 }
 
 // A comment whose records may count, apart from the write access: a User (no bot, organization or mannequin), listed
