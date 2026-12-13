@@ -101,8 +101,11 @@ jobs:
     concurrency:
       group: release-gate-${{ github.repository }}-pr-${{ matrix.pr }}
       cancel-in-progress: false
-    # Self-test, mutation check and evaluation take well under a minute. A chain of a comment or a pull request event:
-    # targets 2 + evaluate 3 + a wait behind the evaluation of the same pull request 3 = 8 minutes.
+    # The plain tests take about a second (97 tests in 0.3 s, measured) and the evaluation some seconds, far within the
+    # limit. The mutation check (about 17 s) is not run here but in PR CI of DFXswiss/packages (step `Test the release
+    # gate`), whose copies of .github/release-gate are byte-identical, so the gate's verdict never waits for it. A chain
+    # of a comment or a pull request event: targets 2 + evaluate 3 + a wait behind the evaluation of the same pull
+    # request 3 = 8 minutes.
     timeout-minutes: 3
     permissions:
       contents: read
@@ -120,7 +123,6 @@ jobs:
         run: |
           node --version
           node --test .github/release-gate/release-gate.test.mjs
-          node .github/release-gate/mutation-check.mjs
 
       - name: Post the status Release gate (main)
         env:

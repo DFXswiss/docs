@@ -82,8 +82,10 @@ keys, on one line):
   turns only the status green. Every other trigger only posts the status and ends green.
 - An error of the evaluation posts `error`, and a missing or failed run posts nothing; both block the merge. Every
   description is built at most 140 characters long, and neither an unchanged result nor an unchanged `error` is posted
-  again, so the sweep does not fill the 1000 statuses GitHub keeps per commit. The job runs the gate's tests and its mutation check
-  (`.github/release-gate/`) before each evaluation; it runs only for the release pull request (head `develop` of this
+  again, so the sweep does not fill the 1000 statuses GitHub keeps per commit. The job runs the gate's plain tests
+  (`.github/release-gate/`, about a second) before each evaluation; the mutation check (about 17 s) runs in the PR CI
+  of DFXswiss/packages, whose copies of these files are byte-identical, and locally with
+  `node .github/release-gate/mutation-check.mjs` before a change of the gate. The job runs only for the release pull request (head `develop` of this
   repository, compared without case; `Main only from develop` rejects every other head), for a comment with a record,
   on its schedule, or by hand, so a feature pull request starts no workflow of its own. A record comment on a pull
   request into `develop` starts the jobs `targets` and `evaluate` for some seconds; they evaluate nothing and post no
