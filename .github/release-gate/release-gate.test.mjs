@@ -659,11 +659,30 @@ describe('run', () => {
     );
   });
 
-  it('reads the newest status of a context only, and skips empty or nameless entries', async () => {
-    const pending = { context: GATE_CONTEXT, state: 'pending', description: 'waiting for the review records' };
+  it('posts a status whose link changed although state and text are the same', async () => {
+    const link = 'https://github.com/o/r/pull/7';
     const items = [
-      { context: RR, state: 'pending', description: 'not recorded yet' },
-      { context: CSR, state: 'pending', description: 'not recorded yet' },
+      { context: RR, state: 'pending', description: 'not recorded yet', target_url: link },
+      { context: CSR, state: 'pending', description: 'not recorded yet', target_url: link },
+    ];
+    const gate = { context: GATE_CONTEXT, state: 'pending', description: 'waiting for the review records' };
+    for (const [current, expected] of [
+      [[...items, { ...gate, target_url: link }], 0],
+      [[...items, { ...gate, target_url: 'https://github.com/o/r/actions/runs/1' }], 1],
+      [[...items, gate], 1],
+    ]) {
+      const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [], current });
+      assert.equal((await gateRun(gh)).posted, expected, JSON.stringify(current[2]));
+      for (const status of gh.statuses) assert.equal(status.target_url, link);
+    }
+  });
+
+  it('reads the newest status of a context only, and skips empty or nameless entries', async () => {
+    const link = 'https://github.com/o/r/pull/7';
+    const pending = { context: GATE_CONTEXT, state: 'pending', description: 'waiting for the review records', target_url: link };
+    const items = [
+      { context: RR, state: 'pending', description: 'not recorded yet', target_url: link },
+      { context: CSR, state: 'pending', description: 'not recorded yet', target_url: link },
     ];
     const statusAnswer = { statuses: [null, { context: 5 }, ...items, pending, { ...pending, state: 'success', description: 'x' }] };
     const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [], statusAnswer });
@@ -721,7 +740,7 @@ describe('run', () => {
   });
 
   it('does not post the same error status twice', async () => {
-    const current = [{ context: GATE_CONTEXT, state: 'error', description: TEXTS.gateError }];
+    const current = [{ context: GATE_CONTEXT, state: 'error', description: TEXTS.gateError, target_url: 'https://github.com/o/r/pull/7' }];
     const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, fail: { comments: true }, current });
     await assert.rejects(gate(gh), /answered 502/);
     assert.deepEqual(gh.statuses, []);

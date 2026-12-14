@@ -38,8 +38,8 @@ request into `main` with three commit statuses, each linking the pull request:
 | `release gate` | `waiting for the review records` | `all reviews passed`: both items success | `a review failed or is blocked`: an item is failure |
 
 An evaluation that cannot read the pull request posts `error` on `release gate` (`the gate could not read the pull
-request`). Every text is fixed, printable ASCII and at most 140 characters, and a status is posted only when its state
-or text changed, so the sweep does not fill the 1000 statuses GitHub keeps per commit and context. No check, status,
+request`). Every text is fixed, printable ASCII and at most 140 characters, and a status is posted only when its state,
+text or link (the pull request) changed, so the sweep does not fill the 1000 statuses GitHub keeps per commit and context. No check, status,
 job or workflow name contains the protocol's name, and no job is named like a required status (a skipped job of that
 name would count as passed). Each review is recorded by one line in a pull request comment (the release review comment
 and the security review comment carry it; a lower-case 40-character head, exactly these three keys, on one line):

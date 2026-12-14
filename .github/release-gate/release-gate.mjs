@@ -292,14 +292,17 @@ async function currentStatuses(request, repo, sha) {
   return current;
 }
 
-// Posts each status whose state or description differs from the newest one of its context; returns how many it
-// posted. The 1000 statuses GitHub keeps per commit and context are not filled by the sweep.
+// Posts each status whose state, description or link differs from the newest one of its context; returns how many it
+// posted. Every status of the gate carries its own link, the pull request, so the link is compared as well (there is
+// no status that links the evaluation's own run). The 1000 statuses GitHub keeps per commit and context are not
+// filled by the sweep.
 async function postChanged(request, repo, sha, statuses, targetUrl) {
   const current = await currentStatuses(request, repo, sha);
   let posted = 0;
   for (const status of statuses) {
     const now = current.get(status.context);
-    if (now && now.state === status.state && now.description === status.description) continue;
+    const same = now && now.state === status.state && now.description === status.description;
+    if (same && now.target_url === targetUrl) continue;
     const body = { state: status.state, context: status.context, description: status.description, target_url: targetUrl };
     const answer = await request('POST', `/repos/${repo}/statuses/${sha}`, body);
     if (!answer.ok) throw new Error(`POST /repos/${repo}/statuses/${sha} answered ${answer.status}`);

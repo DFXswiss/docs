@@ -91,7 +91,8 @@ export const MUTATIONS = [
   ['leave the overall status out', '[...items, { context: GATE_CONTEXT, ...overallStatus(items) }]', '[...items]'],
   // Posting.
   ['keep any existing status', 'now.state === status.state && ', ''],
-  ['post an unchanged status again', 'if (now && now.state', 'if (false && now.state'],
+  ['post an unchanged status again', 'const same = now && now.state', 'const same = false && now.state'],
+  ['ignore a changed link', 'if (same && now.target_url === targetUrl) continue;', 'if (same) continue;'],
   ['read the oldest status of a context', "typeof status.context === 'string' && !current.has(status.context)", "typeof status.context === 'string'"],
   ['post without the link to the pull request', 'description: status.description, target_url: targetUrl };', 'description: status.description };'],
   ['trust any server address', 'env.GITHUB_SERVER_URL && SERVER_RE.test(env.GITHUB_SERVER_URL)', 'env.GITHUB_SERVER_URL'],
