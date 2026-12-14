@@ -3,7 +3,7 @@
   "classes": {
     "markdown": {
       "paths": ["README.md"],
-      "except": []
+      "except": ["src/**"]
     }
   }
 }
