@@ -1,4 +1,4 @@
-// Release gate (main): the fail-closed commit status `Release gate (main)` of a pull request into main.
+// release gate: the fail-closed commit statuses of a pull request into main.
 //
 // Protocol: docs/a38.md of DFXswiss/agent, section "Test and review protocol" (ADR-1065). Before every merge of the
 // release pull request develop -> main, on exactly its head, a release review and the Cloudflare security review must
@@ -7,40 +7,58 @@
 //   <!-- A38-RELEASE-RECORD:v1 {"kind":"release-review","head":"<40-char sha>","result":"pass"} -->
 //   <!-- A38-RELEASE-RECORD:v1 {"kind":"cloudflare-security-review","head":"<40-char sha>","result":"pass"} -->
 //
-// The status is `success` only when, for the current head SHA of the pull request, the newest record of each kind
-// says `pass` and its comment counts: its author is of type User, is listed in the Actions variable
+// The gate posts three commit statuses on the head, each linking the pull request, each only when it changed:
+//   `release gate / release review` and `release gate / Cloudflare security review`: pending `not recorded yet`,
+//     success `passed`, failure `failed`, or failure with the reason of a block;
+//   `release gate`: success only when every item is success, failure when any item is failure, else pending.
+// A record counts only when its comment's author is of type User, is listed in the Actions variable
 // A38_RELEASE_RECORDERS (environment; only administrators change it; no file of any branch is read) and has write,
-// maintain or admin access; the comment was never edited and was not posted through a GitHub App. Everything else (no
-// record, a record of another head, a malformed record, a newer `fail`, an edited record, an unset, empty or malformed
-// recorder variable, an unreadable API answer) leaves the status `failure` or `error`, or posts none, which keeps the
-// required check pending: the merge stays blocked.
+// maintain or admin access, and the comment was never edited and was not posted through a GitHub App.
 //
 // Modes (environment MODE): `list` prints the pull requests to evaluate as `prs=<json>` (the event's pull request, or
-// for the schedule every open pull request into main); `evaluate` (default) evaluates PR_NUMBER and posts the status.
-// A workflow_dispatch is evaluated only when GITHUB_REF is the default branch.
+// for the schedule every open pull request into main); `evaluate` (default) evaluates PR_NUMBER and posts the statuses.
+// A workflow_dispatch is evaluated only when GITHUB_REF is the default branch. On a pull_request event the run ends
+// green only on overall success, fails on a failure, and while pending cancels its own run (GITHUB_RUN_ID) and fails
+// when the cancel does not land within CANCEL_WAIT_SECONDS.
 //
 // Node.js without dependencies; the tests are release-gate.test.mjs, the mutation proof mutation-check.mjs.
 
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const CONTEXT = 'Release gate (main)';
+export const GATE_CONTEXT = 'release gate';
 export const MARKER = 'A38-RELEASE-RECORD:v1';
 export const KINDS = Object.freeze(['release-review', 'cloudflare-security-review']);
+export const ITEM_CONTEXTS = Object.freeze({
+  'release-review': 'release gate / release review',
+  'cloudflare-security-review': 'release gate / Cloudflare security review',
+});
 export const PER_PAGE = 100;
 export const MAX_PAGES = 100;
-export const MAX_DESCRIPTION = 140;
+export const CANCEL_WAIT_SECONDS = 300;
+export const CANCEL_POLL_SECONDS = 5;
 
-const KIND_LABELS = Object.freeze({
-  'release-review': 'release review',
-  'cloudflare-security-review': 'Cloudflare security review',
+// The fixed texts of the statuses: printable ASCII, at most 140 characters each.
+export const TEXTS = Object.freeze({
+  missing: 'not recorded yet',
+  pass: 'passed',
+  fail: 'failed',
+  edited: 'edited record - post a new record comment',
+  malformed: 'malformed record - post a new record comment',
+  gateSuccess: 'all reviews passed',
+  gateFailure: 'a review failed or is blocked',
+  gatePending: 'waiting for the review records',
+  gateError: 'the gate could not read the pull request',
 });
+
 const RECORD_RE = /<!--\s*A38-RELEASE-RECORD:v1\s+(\{[^\n]*?\})\s*-->/g;
 const SHA_RE = /^[0-9a-f]{40}$/;
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const PR_RE = /^[1-9][0-9]{0,9}$/;
+const RUN_RE = /^[1-9][0-9]{0,19}$/;
 const LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const BRANCH_RE = /^[A-Za-z0-9._/-]{1,255}$/;
+const SERVER_RE = /^https:\/\/[A-Za-z0-9.-]+$/;
 const WRITE_PERMISSIONS = new Set(['admin', 'maintain', 'write']);
 
 // Every well-formed record of a comment body, in order. A record is well-formed when its JSON object has exactly the
@@ -128,19 +146,16 @@ export function taintOf(comment, recorders) {
   return null;
 }
 
-// The gate's decision for one head. comments: the issue comments of the pull request as the API returns them;
-// recorders: the lower-case logins of the recorder variable; writers: the logins with write, maintain or admin access.
-// Comments are read in order (created_at, then id). Per kind, each listed recorder's newest entry counts. An entry is a
-// clean counting record for this head (pass or fail; both in one comment count as fail), or a tainted comment of that
-// recorder (`edited` or `malformed`: edited, posted through a GitHub App or holding a record that does not parse,
-// whatever it holds now), which blocks BOTH kinds for that recorder. A kind passes only when no recorder's newest entry
-// is fail or blocked and at least one is pass. So a fail is never dropped and another recorder's pass never overrides
-// it, and editing one's own fail record blocks instead of erasing it; a recorder lifts their own block with a newer
-// clean record of that kind. A blocked kind shows the reason of the newest block.
+// The result of each kind for one head: `pass`, `fail`, `edited`, `malformed` or undefined (not recorded).
+// comments: the issue comments of the pull request as the API returns them; recorders: the lower-case logins of the
+// recorder variable; writers: the logins with write, maintain or admin access. Comments are read in order (created_at,
+// then id). Per kind, each listed recorder's newest entry counts. An entry is a clean counting record for this head
+// (pass or fail; both in one comment count as fail), or a tainted comment of that recorder, which blocks BOTH kinds for
+// that recorder. A kind is fail when any recorder's newest entry is fail, else blocked (the reason of the newest block)
+// when any is blocked, else pass when any is pass. So a fail is never dropped, another recorder's pass never overrides
+// it, editing one's own fail record blocks instead of erasing it, and a recorder lifts their own block with a newer
+// clean record of that kind.
 export function evaluate({ head, comments, recorders, writers }) {
-  if (typeof head !== 'string' || !SHA_RE.test(head)) {
-    return { state: 'failure', description: 'The head SHA of the pull request is unknown.', results: {} };
-  }
   const newest = new Map(KINDS.map((kind) => [kind, new Map()]));
   [...comments].sort(compareComments).forEach((comment, pos) => {
     const taint = taintOf(comment, recorders);
@@ -167,34 +182,30 @@ export function evaluate({ head, comments, recorders, writers }) {
     else if (blocks.length > 0) results[kind] = blocks.reduce((a, b) => (b.pos > a.pos ? b : a)).result;
     else if (entries.some((entry) => entry.result === 'pass')) results[kind] = 'pass';
   }
-  const passed = KINDS.every((kind) => results[kind] === 'pass');
-  return { state: passed ? 'success' : 'failure', description: describe(head, results), results };
+  return results;
 }
 
-// A commit status description is at most 140 characters; every text the gate posts passes through here, so the text it
-// compares with the current status is exactly the text it posts.
-export function statusDescription(text) {
-  const value = String(text);
-  return value.length <= MAX_DESCRIPTION ? value : `${value.slice(0, MAX_DESCRIPTION - 3)}...`;
+// The status of one item from its result.
+export function itemStatus(result) {
+  if (result === 'pass') return { state: 'success', description: TEXTS.pass };
+  if (result === 'fail') return { state: 'failure', description: TEXTS.fail };
+  if (result === 'edited') return { state: 'failure', description: TEXTS.edited };
+  if (result === 'malformed') return { state: 'failure', description: TEXTS.malformed };
+  return { state: 'pending', description: TEXTS.missing };
 }
 
-// The description of a result, at most 140 characters for every combination of results.
-export function describe(head, results) {
-  const blockedBy = (taint) => KINDS.filter((kind) => results[kind] === taint).map((kind) => KIND_LABELS[kind]);
-  const edited = blockedBy('edited');
-  const malformed = blockedBy('malformed');
-  const short = String(head).slice(0, 12);
-  let text;
-  if (edited.length > 0 && malformed.length > 0) {
-    text = `${short}: edited record (${edited.join(', ')}), malformed record (${malformed.join(', ')}) - post a new record comment`;
-  } else if (edited.length > 0) {
-    text = `${short}: edited record - post a new record comment (${edited.join(', ')})`;
-  } else if (malformed.length > 0) {
-    text = `${short}: malformed record - post a new record comment (${malformed.join(', ')})`;
-  } else {
-    text = `${short}: ${KINDS.map((kind) => `${KIND_LABELS[kind]} ${results[kind] || 'missing'}`).join(', ')}`;
-  }
-  return statusDescription(text);
+// The overall status from the item statuses: success only when every item is success, failure when any is failure,
+// else pending.
+export function overallStatus(items) {
+  if (items.some((item) => item.state === 'failure')) return { state: 'failure', description: TEXTS.gateFailure };
+  if (items.every((item) => item.state === 'success')) return { state: 'success', description: TEXTS.gateSuccess };
+  return { state: 'pending', description: TEXTS.gatePending };
+}
+
+// The three statuses of a result, items first, the overall status last.
+export function gateStatuses(results) {
+  const items = KINDS.map((kind) => ({ context: ITEM_CONTEXTS[kind], ...itemStatus(results[kind]) }));
+  return [...items, { context: GATE_CONTEXT, ...overallStatus(items) }];
 }
 
 function createApi({ token, apiUrl, fetchImpl }) {
@@ -270,24 +281,31 @@ export async function findWriters(request, repo, comments, recorders) {
   return writers;
 }
 
-// The newest status of CONTEXT on sha, or null when there is none or it cannot be read.
-async function currentStatus(request, repo, sha) {
+// The newest status of every context on sha; empty when the answer cannot be read.
+async function currentStatuses(request, repo, sha) {
   const answer = await request('GET', `/repos/${repo}/commits/${sha}/status?per_page=100`);
-  if (!answer.ok || answer.json === null || !Array.isArray(answer.json.statuses)) return null;
-  return answer.json.statuses.find((status) => status && status.context === CONTEXT) || null;
+  const current = new Map();
+  if (!answer.ok || answer.json === null || !Array.isArray(answer.json.statuses)) return current;
+  for (const status of answer.json.statuses) {
+    if (status && typeof status.context === 'string' && !current.has(status.context)) current.set(status.context, status);
+  }
+  return current;
 }
 
-// Posts state and description on sha unless the newest status of CONTEXT already has exactly them; returns whether it
+// Posts each status whose state or description differs from the newest one of its context; returns how many it
 // posted. The 1000 statuses GitHub keeps per commit and context are not filled by the sweep.
-async function postStatusIfChanged(request, repo, sha, state, text, targetUrl) {
-  const description = statusDescription(text);
-  const current = await currentStatus(request, repo, sha);
-  if (current && current.state === state && current.description === description) return false;
-  const body = { state, context: CONTEXT, description };
-  if (targetUrl) body.target_url = targetUrl;
-  const answer = await request('POST', `/repos/${repo}/statuses/${sha}`, body);
-  if (!answer.ok) throw new Error(`POST /repos/${repo}/statuses/${sha} answered ${answer.status}`);
-  return true;
+async function postChanged(request, repo, sha, statuses, targetUrl) {
+  const current = await currentStatuses(request, repo, sha);
+  let posted = 0;
+  for (const status of statuses) {
+    const now = current.get(status.context);
+    if (now && now.state === status.state && now.description === status.description) continue;
+    const body = { state: status.state, context: status.context, description: status.description, target_url: targetUrl };
+    const answer = await request('POST', `/repos/${repo}/statuses/${sha}`, body);
+    if (!answer.ok) throw new Error(`POST /repos/${repo}/statuses/${sha} answered ${answer.status}`);
+    posted += 1;
+  }
+  return posted;
 }
 
 function checkEnv(env) {
@@ -317,18 +335,34 @@ export async function listTargets({ env, fetchImpl = globalThis.fetch }) {
   return [Number(env.PR_NUMBER)];
 }
 
-// Evaluates one pull request and posts the status on its current head when it differs from the newest one. Returns
-// the outcome, or { skipped } for a pull request that is not open or not into main (no status is posted for it). On a
-// pull_request event (the workflow runs it only for the release pull request develop -> main of this repository) it
-// never skips: a pull request that is closed or not into main, a head without SHA or a moved head throws, and it throws
-// after posting when the gate does not pass, so the job fails and the ruleset "Require workflows to pass" carries the
-// verdict; every other trigger only posts the status and ends green.
-export async function run({ env, fetchImpl = globalThis.fetch, log = console.log }) {
+export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// While the gate is pending, the release pull request's own run cancels itself, so its check shows cancelled instead
+// of green; a cancel that is refused or does not land within CANCEL_WAIT_SECONDS fails the run.
+async function cancelOwnRun(request, repo, env, sleep, log) {
+  const runId = env.GITHUB_RUN_ID;
+  if (typeof runId !== 'string' || !RUN_RE.test(runId)) throw new Error('GITHUB_RUN_ID is missing or malformed');
+  const path = `/repos/${repo}/actions/runs/${runId}/cancel`;
+  const answer = await request('POST', path);
+  if (!answer.ok) throw new Error(`POST ${path} answered ${answer.status}`);
+  log(`${GATE_CONTEXT} is pending: run ${runId} cancels itself and waits for the cancel.`);
+  for (let waited = 0; waited < CANCEL_WAIT_SECONDS; waited += CANCEL_POLL_SECONDS) await sleep(CANCEL_POLL_SECONDS * 1000);
+  throw new Error(`the cancel of run ${runId} did not land within ${CANCEL_WAIT_SECONDS} s`);
+}
+
+// Evaluates one pull request and posts its statuses on the current head where they changed. Returns the outcome, or
+// { skipped } for a pull request that is not open or not into main on another trigger (no status is posted for it).
+// On a pull_request event (the workflow runs it only for the release pull request develop -> main of this repository)
+// it never skips: a pull request that is closed or not into main, a head without SHA or a moved head throws; after
+// posting it returns only on overall success, throws on failure, and cancels its own run while pending.
+export async function run({ env, fetchImpl = globalThis.fetch, log = console.log, sleep = pause }) {
   const repo = checkEnv(env);
   if (typeof env.PR_NUMBER !== 'string' || !PR_RE.test(env.PR_NUMBER)) throw new Error('PR_NUMBER is missing or malformed');
   const number = env.PR_NUMBER;
   const request = createApi({ token: env.GITHUB_TOKEN, apiUrl: env.GITHUB_API_URL, fetchImpl });
   const onPullRequest = env.GITHUB_EVENT_NAME === 'pull_request';
+  const server = env.GITHUB_SERVER_URL && SERVER_RE.test(env.GITHUB_SERVER_URL) ? env.GITHUB_SERVER_URL : 'https://github.com';
+  const prUrl = `${server}/${repo}/pull/${number}`;
 
   const defaultBranch = await getDefaultBranch(request, repo);
   checkDispatchRef(env, defaultBranch);
@@ -353,21 +387,24 @@ export async function run({ env, fetchImpl = globalThis.fetch, log = console.log
     const recorders = parseRecorders(env.A38_RELEASE_RECORDERS);
     const comments = await listAll(request, `/repos/${repo}/issues/${number}/comments`);
     const writers = await findWriters(request, repo, comments, recorders);
-    const outcome = evaluate({ head, comments, recorders, writers });
-    const posted = await postStatusIfChanged(request, repo, head, outcome.state, outcome.description, env.RUN_URL);
-    log(`${CONTEXT} on ${head}: ${outcome.state}${posted ? '' : ', unchanged'} (${outcome.description})`);
-    result = { ...outcome, posted };
+    const results = evaluate({ head, comments, recorders, writers });
+    const statuses = gateStatuses(results);
+    const posted = await postChanged(request, repo, head, statuses, prUrl);
+    const gate = statuses[statuses.length - 1];
+    log(`${GATE_CONTEXT} on ${head}: ${gate.state} (${gate.description}); ${posted} status(es) posted`);
+    result = { state: gate.state, results, statuses, posted };
   } catch (error) {
     try {
-      await postStatusIfChanged(request, repo, head, 'error', `The release gate failed: ${error.message}`, env.RUN_URL);
+      await postChanged(request, repo, head, [{ context: GATE_CONTEXT, state: 'error', description: TEXTS.gateError }], prUrl);
     } catch {
       // No status at all keeps the required check pending, which blocks the merge as well.
     }
     throw error;
   }
-  if (onPullRequest && result.state !== 'success') {
-    throw new Error(`${CONTEXT} does not pass for ${head} (${result.description}); re-run this job after the records`);
+  if (onPullRequest && result.state === 'failure') {
+    throw new Error(`${GATE_CONTEXT} fails for ${head}: ${TEXTS.gateFailure}`);
   }
+  if (onPullRequest && result.state === 'pending') await cancelOwnRun(request, repo, env, sleep, log);
   return result;
 }
 
@@ -382,7 +419,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     await run({ env: process.env });
   };
   main().catch((error) => {
-    console.error(`::error title=${CONTEXT}::${error.message}`);
+    console.error(`::error title=${GATE_CONTEXT}::${error.message}`);
     process.exitCode = 1;
   });
 }

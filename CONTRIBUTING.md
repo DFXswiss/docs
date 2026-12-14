@@ -28,11 +28,21 @@ replaces and weakens none. This repository's row:
 
 ## Release gate (main)
 
-`.github/workflows/release-gate.yml` enforces the two reviews with the commit status `Release gate (main)` on the head
-of a pull request into `main`. It is `success` only when, for exactly that head SHA, the newest counting record of each
-kind in a comment of the pull request says `pass`. Each review is recorded by one line in a pull request comment (the
-release review comment and the security review comment carry it; a lower-case 40-character head, exactly these three
-keys, on one line):
+The workflow `release gate` (`.github/workflows/release-gate.yml`) enforces the two reviews on the head of a pull
+request into `main` with three commit statuses, each linking the pull request:
+
+| Status | pending | success | failure |
+| --- | --- | --- | --- |
+| `release gate / release review` | `not recorded yet` | `passed` | `failed`, `edited record - post a new record comment` or `malformed record - post a new record comment` |
+| `release gate / Cloudflare security review` | `not recorded yet` | `passed` | as above |
+| `release gate` | `waiting for the review records` | `all reviews passed`: both items success | `a review failed or is blocked`: an item is failure |
+
+An evaluation that cannot read the pull request posts `error` on `release gate` (`the gate could not read the pull
+request`). Every text is fixed, printable ASCII and at most 140 characters, and a status is posted only when its state
+or text changed, so the sweep does not fill the 1000 statuses GitHub keeps per commit and context. No check, status,
+job or workflow name contains the protocol's name, and no job is named like a required status (a skipped job of that
+name would count as passed). Each review is recorded by one line in a pull request comment (the release review comment
+and the security review comment carry it; a lower-case 40-character head, exactly these three keys, on one line):
 
 ```text
 <!-- A38-RELEASE-RECORD:v1 {"kind":"release-review","head":"<head sha>","result":"pass"} -->
@@ -51,57 +61,55 @@ keys, on one line):
   the same way (`malformed record - post a new record comment`). The recorder lifts their own block per kind with a
   newer clean (unedited, not App-posted) record of that kind; another recorder's record never lifts it. Comments of
   anyone not listed never count and never block, so a stranger cannot hold a release by posting and editing a comment.
-- On a `pull_request` event the job fails when the head it judged is not the event's head
-  (`github.event.pull_request.head.sha`); the newer head gets its own event.
-- Residual gap, stated openly: a deleted comment leaves no trace. A token with write access to issues (a person with
-  write access, or a workflow token with `issues: write` on a branch) can delete a recorder's newest `fail` record or
-  blocking comment, so that recorder's older entry counts again, or none, and the kind can pass. An edit within the same second as the comment's creation keeps `updated_at` equal to
-  `created_at` and is invisible to the gate. After the required `pull_request` run of a head passed, later records (a
-  new `fail`, a block) change only the commit status `Release gate (main)`, which can be forged; the passed required
-  run stays green. The person who merges therefore checks that status at merge time, or closes and reopens the pull
-  request so the required run judges the records again.
-- All judging runs of a pull request, the release pull request's own `pull_request` run included, share one
-  concurrency group keyed by its number, so an older result never overwrites a newer one.
 - Per kind, each listed recorder's newest entry counts (creation time, then comment ID): a clean record for the head
   (`pass` or `fail`; both in one comment count as `fail`) or a block (above). A recorder corrects their own mistake
   with a newer record. The kind passes only when no recorder's newest entry is `fail` or blocked and at least one is
-  `pass`; another recorder's `pass` never overrides a `fail` or a block. Records of another head do not count.
-- The status is evaluated again on every event of the release pull request, on every created, edited or deleted
-  comment that carries a record or carried one before an edit, every 15 minutes for every open pull request into `main` (so a later `fail` record, a
-  deleted record or a changed recorder list withdraws a success without a comment event), and by hand on the default
-  branch (`gh workflow run release-gate.yml --ref <default branch> -f pr=<number>`; a dispatch on another branch is
-  refused). Every trigger evaluates a pull request in one concurrency group, keyed by its number. A head that no run
-  has evaluated yet has no status: the required check stays pending and the merge stays blocked.
-- On the release pull request's own `pull_request` event (`develop` -> `main` from this repository) the job
-  `evaluate` never skips: it fails when the gate does not pass for the head, and when the pull request is closed or not
-  into `main`, so the ruleset "Require workflows to pass" carries the verdict. The release pull request is opened with
-  `GITHUB_TOKEN`, which starts no `pull_request` run, so at first there is no job to re-run. A ruleset-required
-  workflow runs only on `opened`, `synchronize` and `reopened`, so a person first closes and reopens the pull request
-  (or pushes a new commit), which starts the run; editing the title or the text starts no required run. After the
-  records arrive, the person re-runs that run's failed job (`gh run rerun <run id> --failed`). A record comment alone
-  turns only the status green. Every other trigger only posts the status and ends green.
-- An error of the evaluation posts `error`, and a missing or failed run posts nothing; both block the merge. Every
-  description is built at most 140 characters long, and neither an unchanged result nor an unchanged `error` is posted
-  again, so the sweep does not fill the 1000 statuses GitHub keeps per commit. The job runs the gate's plain tests
-  (`.github/release-gate/`, about a second) before each evaluation; the mutation check (about 17 s) runs in the PR CI
-  of DFXswiss/packages, whose copies of these files are byte-identical, and locally with
-  `node .github/release-gate/mutation-check.mjs` before a change of the gate. The job runs only for the release pull request (head `develop` of this
-  repository, compared without case; `Main only from develop` rejects every other head), for a comment with a record,
-  on its schedule, or by hand, so a feature pull request starts no workflow of its own. A record comment on a pull
-  request into `develop` starts the jobs `targets` and `evaluate` for some seconds; they evaluate nothing and post no
-  status, since the pull request is not into `main`.
+  `pass`; another recorder's `pass` never overrides a `fail` or a block. Records of another head do not count. The item
+  of a kind is pending without any entry, success for `pass` and failure for `fail` or a block.
+- The statuses are evaluated again on every created, edited or deleted comment that carries a record or carried one
+  before an edit, every 15 minutes for every open pull request into `main` (so a later `fail` record, a deleted record
+  or a changed recorder list changes them without a comment event), by hand on the default branch
+  (`gh workflow run release-gate.yml --ref <default branch> -f pr=<number>`; a dispatch on another branch is refused),
+  and on the release pull request's own events (below). All judging runs of a pull request share one concurrency
+  group, keyed by its number, so an older result never overwrites a newer one. A head that no run has evaluated yet
+  has no status: the required check stays pending and the merge stays blocked.
+- On the release pull request's own `pull_request` event (`develop` -> `main` from this repository) the job `judge`
+  never skips. It posts the statuses and ends green only on overall success; it fails on a failure, for a pull request
+  that is closed or not into `main`, for a head without SHA and for a head that is not the event's head
+  (`github.event.pull_request.head.sha`). While the gate is pending it cancels its own run through the API, so its
+  check shows cancelled instead of green, and it fails when the cancel does not land within 300 s; only this job holds
+  `actions: write`. The ruleset "Require workflows to pass" carries this verdict. The release pull request is opened
+  with `GITHUB_TOKEN`, which starts no `pull_request` run. A ruleset-required workflow runs only on `opened`,
+  `synchronize` and `reopened`, so after the records arrive a person closes and reopens the pull request (or pushes a
+  new commit), which starts `judge` again; editing the title or the text starts no required run. A record comment
+  alone changes only the statuses. Every other trigger only posts the statuses and ends green.
+- An error of the evaluation posts `error` on `release gate`, and a missing or failed run posts nothing; both block the
+  merge. The jobs run the gate's plain tests (`.github/release-gate/`, about a second) before each evaluation; the
+  mutation check (about 17 s) runs in the PR CI of DFXswiss/packages, whose copies of these files are byte-identical,
+  and locally with `node .github/release-gate/mutation-check.mjs` before a change of the gate.
+- The jobs run only for the release pull request (head `develop` of this repository, compared without case;
+  `Main only from develop` rejects every other head), for a comment with a record, on the schedule, or by hand, so a
+  feature pull request starts no workflow of its own. A record comment on a pull request into `develop` starts the jobs
+  `targets` and `evaluate` for some seconds; they post nothing, since the pull request is not into `main`.
 - `.github/workflows/main-from-develop.yml` (check `Main only from develop`) runs on every pull request into `main`,
   without a job condition, and fails unless the head is exactly `develop` of this repository (compared with case);
   otherwise a pull request into `main` from another head would skip the release gate, and a skipped required workflow
   counts as passed. It runs for seconds without checkout and without a secret. Like the gate, it has no run on a head
-  created with `GITHUB_TOKEN` until a person creates an event (above).
-- The workflow holds only `statuses: write` besides read scopes, checks out only `.github/release-gate` and reads the
-  pull request through the API as data; a comment, scheduled or dispatched run uses the gate code of the default
-  branch. It is independent of `a38-pr-event.yml` and the A38 guard, whose scope
-  (`main` excluded) is unchanged.
-- The status alone can be forged: any account that can push a branch can add a workflow there that posts
-  `Release gate (main)` with the source GitHub Actions. The administrators therefore set, all required: the status
-  checks `Release gate (main)` and `Main only from develop` on `main` with the expected source GitHub Actions; the
-  ruleset "Require workflows to pass" on `main`, pinned to `.github/workflows/release-gate.yml` and
-  `.github/workflows/main-from-develop.yml` on the default branch; and the variable `A38_RELEASE_RECORDERS`. Where
-  that ruleset is unavailable, the gate does not hold against a forged status.
+  created with `GITHUB_TOKEN` until a person closes and reopens the pull request.
+- The workflow holds `statuses: write` besides read scopes, and only its job `judge` also `actions: write`; it checks
+  out only `.github/release-gate` and reads the pull request through the API as data; a comment, scheduled or
+  dispatched run uses the gate code of the default branch. It is independent of `a38-pr-event.yml` and the A38 guard,
+  whose scope (`main` excluded) is unchanged.
+- Residual gaps, stated openly: a deleted comment leaves no trace. A token with write access to issues (a person with
+  write access, or a workflow token with `issues: write` on a branch) can delete a recorder's newest `fail` record or
+  blocking comment, so that recorder's older entry counts again, or none, and the kind can pass. An edit within the
+  same second as the comment's creation keeps `updated_at` equal to `created_at` and is invisible to the gate. After the
+  required `pull_request` run of a head passed, later records (a new `fail`, a block) change only the commit statuses,
+  which can be forged; the passed required run stays green. The person who merges therefore checks the status
+  `release gate` at merge time, or closes and reopens the pull request so the required run judges the records again.
+- The statuses alone can be forged: any account that can push a branch can add a workflow there that posts them with
+  the source GitHub Actions. The administrators therefore set, all required: the status checks `release gate` and
+  `Main only from develop` on `main` with the expected source GitHub Actions; the ruleset "Require workflows to pass"
+  on `main`, pinned to `.github/workflows/release-gate.yml` and `.github/workflows/main-from-develop.yml` on the default
+  branch; and the variable `A38_RELEASE_RECORDERS`. Where that ruleset is unavailable, the gate does not hold against a
+  forged status.
