@@ -1,0 +1,50 @@
+name: PR CI
+
+# Builds the site for every pull request into develop. Its job "Build the site" is the
+# check the A38 guard requires (.github/pr-guard.json, lifecycle), and with
+# public_ci_on_github it is the evidence of this public repository instead of an author
+# local-CI report. It deploys nothing; dev.yaml and prd.yaml deploy after a merge.
+on:
+  pull_request:
+    branches:
+      - develop
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+
+# Runs on GitHub-hosted runners only. Pull requests from forks get no secret: this
+# workflow reads none, and the token is read-only.
+permissions:
+  contents: read
+
+# A new event of the same pull request cancels the older run.
+concurrency:
+  group: pr-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24.x'
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Build
+        run: npm run build
