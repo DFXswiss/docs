@@ -1,27 +1,33 @@
 name: PR CI
 
-# Builds the site for every pull request into develop. Its job "Build the site" is the
-# check the A38 guard requires (.github/pr-guard.json, lifecycle), and with
-# public_ci_on_github it is the evidence of this public repository instead of an author
-# local-CI report. It deploys nothing; dev.yaml and prd.yaml deploy after a merge.
+# Builds the site for a pull request into develop. Its job "Build the site" is the check
+# the A38 guard requires (.github/pr-guard.json, lifecycle), and with public_ci_on_github
+# it is the evidence of this public repository instead of an author local-CI report. It
+# deploys nothing; dev.yaml and prd.yaml deploy after a merge.
+#
+# No CI before Review 1 (ADR-902): no pull request event starts this workflow. The gate
+# ci-after-review-1.yml dispatches it on the pull request's head branch once a Review 1
+# comment with no defect names the current head. The job fails in its first step, before
+# any checkout, when `inputs.head` is no longer the tip of the branch.
 on:
-  pull_request:
-    branches:
-      - develop
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number (for the record; the gate sets it)
+        required: false
+        type: string
+      head:
+        description: Head commit to check; the job fails in its first step unless it is the tip of the chosen branch
+        required: true
+        type: string
 
-# Runs on GitHub-hosted runners only. Pull requests from forks get no secret: this
-# workflow reads none, and the token is read-only.
+# Runs on GitHub-hosted runners only and reads no secret; the token is read-only.
 permissions:
   contents: read
 
-# A new event of the same pull request cancels the older run.
+# One group per head branch: a newer dispatch cancels the run of the older head at once.
 concurrency:
-  group: pr-ci-${{ github.event.pull_request.number }}
+  group: pr-ci-${{ github.ref_name }}
   cancel-in-progress: true
 
 env:
@@ -33,6 +39,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Fails, not skips (a skipped required check counts as passed), a dispatch whose branch moved after the gate's
+      # check. It costs a runner for seconds, only in that case.
+      - name: Stop unless this run may start
+        env:
+          HEAD_INPUT: ${{ inputs.head }}
+        run: |
+          if [ "$HEAD_INPUT" != "$GITHUB_SHA" ]; then
+            echo "::error::The branch moved after the gate's check (dispatched for ${HEAD_INPUT}, the branch is at ${GITHUB_SHA}); post Review 1 for the new head."
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
