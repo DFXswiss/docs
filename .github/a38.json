@@ -47,7 +47,7 @@
     {
       "workflow": ".github/workflows/release-gate.yml",
       "job": "evaluate",
-      "reason": "Release gate of main: posts the status Release gate (main) from the release records of the release pull request develop -> main and runs only its own tests; a merge condition, no author test."
+      "reason": "Release gate of main: posts the release gate statuses from the release records of a pull request into main and runs only its own tests; a merge condition, no author test."
     },
     {
       "workflow": ".github/workflows/a38-pr-event.yml",
