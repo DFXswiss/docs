@@ -97,7 +97,7 @@ jobs:
     concurrency:
       group: release-gate-${{ github.repository }}-pr-${{ matrix.pr }}
       cancel-in-progress: false
-    # The plain tests take about a second and the evaluation some seconds. The mutation check (about 55 s) runs in PR CI
+    # The plain tests take about a second and the evaluation some seconds. The mutation check (29-45 s) runs in PR CI
     # of DFXswiss/packages, whose copies of .github/release-gate are byte-identical. A comment chain: targets 1 + a wait
     # behind `judge` of the same pull request 6 + evaluate 2 = 9 minutes.
     timeout-minutes: 2

@@ -88,8 +88,8 @@ and the security review comment carry it; a lower-case 40-character head, exactl
   alone changes only the statuses. Every other trigger only posts the statuses and ends green.
 - An error of the evaluation posts `error` on `release gate`, and a missing or failed run posts nothing; both block the
   merge. The jobs run the gate's plain tests (`.github/release-gate/`, about a second) before each evaluation; the
-  mutation check (about 55 s) runs in the PR CI of DFXswiss/packages, whose copies of these files are byte-identical,
-  and locally with `node .github/release-gate/mutation-check.mjs` before a change of the gate.
+  mutation check (its mutants in parallel, one per CPU; 29-45 s in PR CI so far) runs in the PR CI of
+  DFXswiss/packages, whose copies of these files are byte-identical, and locally with `node .github/release-gate/mutation-check.mjs` before a change of the gate.
 - The jobs run only for the release pull request (head `develop` of this repository, compared without case;
   `Main only from develop` rejects every other head), for a comment with a record, on the schedule, or by hand, so a
   feature pull request starts no workflow of its own. A record comment on a pull request into `develop` starts the jobs
