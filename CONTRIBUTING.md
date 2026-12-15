@@ -25,7 +25,8 @@ replaces and weakens none. This repository's row:
 - Heavy suites: none.
 - Release pull request `develop` -> `main`: only its own checks; no release review, no Cloudflare security review and
   no release gate.
-- `.github/workflows/main-from-develop.yml` (check `Main only from develop`) stays a required check of `main`: it runs
+- `.github/workflows/main-from-develop.yml` (check `Main only from develop`) is a required check of `main`: it runs
   on every pull request into `main`, without a job condition (a skipped required check counts as passed), and fails
-  unless the head is exactly `develop` of this repository. A release pull request opened with `GITHUB_TOKEN` gets no
-  run of it until a person closes and reopens the pull request.
+  unless the head is exactly `develop` of this repository. The `opened` event of a release pull request opened with
+  `GITHUB_TOKEN` starts no run of it; a run starts with the next push to `develop` by a person or an App, or when a
+  person closes and reopens the pull request.
