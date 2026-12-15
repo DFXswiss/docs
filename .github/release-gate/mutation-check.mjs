@@ -3,10 +3,12 @@
 // Copies release-gate.mjs and its tests into a temporary directory, weakens one decision of the gate at a time and
 // runs the tests against each mutant. Every mutant must make the tests fail; the unchanged copy must pass. A mutation
 // whose text is not found exactly once in the source also fails the check, so the list cannot go stale unnoticed.
+// The mutants run in parallel, as many at once as the machine has CPUs, each in its own directory; a run that times
+// out, ends by a signal or does not start counts as not killed, and any other error fails the check.
 
-import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { spawn } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -146,43 +148,87 @@ export const MUTATIONS = [
   ['write no prs output', 'appendFileSync(process.env.GITHUB_OUTPUT, `prs=${prs}\\n`)', "appendFileSync(process.env.GITHUB_OUTPUT, '')"],
 ];
 
+const TEST_TIMEOUT_MS = 60_000;
+const WORKERS = Math.max(1, availableParallelism());
+
+// Runs the tests in dir and resolves with their exit code, or null for a timeout, a signal or a runner that did not
+// start.
 function runTests(dir) {
-  const result = spawnSync(process.execPath, ['--test', join(dir, 'release-gate.test.mjs')], {
-    encoding: 'utf8',
-    timeout: 60_000,
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, ['--test', join(dir, 'release-gate.test.mjs')], { stdio: 'ignore' });
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, TEST_TIMEOUT_MS);
+    child.on('error', () => {
+      clearTimeout(timer);
+      resolve(null);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      resolve(timedOut ? null : code);
+    });
   });
-  return result.status;
 }
 
 function occurrences(text, part) {
   return text.split(part).length - 1;
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'release-gate-mutation-'));
-let failed = false;
-try {
-  copyFileSync(join(HERE, 'release-gate.test.mjs'), join(dir, 'release-gate.test.mjs'));
-  writeFileSync(join(dir, 'release-gate.mjs'), SOURCE);
-  const baseline = runTests(dir);
+async function check(root) {
+  let failed = false;
+  const prepare = (name, source) => {
+    const dir = join(root, name);
+    mkdirSync(dir);
+    copyFileSync(join(HERE, 'release-gate.test.mjs'), join(dir, 'release-gate.test.mjs'));
+    writeFileSync(join(dir, 'release-gate.mjs'), source);
+    return dir;
+  };
+  const baseline = await runTests(prepare('unchanged', SOURCE));
   console.log(`unchanged source: tests exit ${baseline} (${baseline === 0 ? 'pass' : 'FAIL'})`);
   if (baseline !== 0) failed = true;
 
-  for (const [name, from, to] of MUTATIONS) {
+  const jobs = [];
+  MUTATIONS.forEach(([name, from, to], index) => {
     const count = occurrences(SOURCE, from);
     if (count !== 1) {
       console.log(`STALE  ${name}: the text occurs ${count} times`);
       failed = true;
-      continue;
+      return;
     }
-    writeFileSync(join(dir, 'release-gate.mjs'), SOURCE.split(from).join(to));
-    const status = runTests(dir);
+    jobs.push({ index, name, source: SOURCE.split(from).join(to) });
+  });
+  const statuses = new Map();
+  let next = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const job = jobs[next++];
+      statuses.set(job.index, await runTests(prepare(`mutant-${job.index}`, job.source)));
+    }
+  };
+  // A rejected worker rejects the whole check, which then fails.
+  await Promise.all(Array.from({ length: Math.min(WORKERS, jobs.length) }, worker));
+  for (const job of jobs) {
+    const status = statuses.has(job.index) ? statuses.get(job.index) : null;
     // node --test exits 1 when a test fails; a timeout or a crash of the runner is no proof and fails the check.
     const killed = status === 1;
-    console.log(`${killed ? 'killed  ' : 'SURVIVED'} ${name}: tests exit ${status}`);
+    console.log(`${killed ? 'killed  ' : 'SURVIVED'} ${job.name}: tests exit ${status}`);
     if (!killed) failed = true;
   }
+  return failed;
+}
+
+const root = mkdtempSync(join(tmpdir(), 'release-gate-mutation-'));
+let failed = true;
+try {
+  console.log(`Running ${MUTATIONS.length} mutants, ${WORKERS} at once.`);
+  failed = await check(root);
+} catch (error) {
+  console.log(`ERROR  ${error && error.message}`);
+  failed = true;
 } finally {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true });
 }
 
 console.log(failed ? 'Mutation check failed.' : `Mutation check passed: all ${MUTATIONS.length} mutants killed.`);
