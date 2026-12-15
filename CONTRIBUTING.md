@@ -71,7 +71,10 @@ and the security review comment carry it; a lower-case 40-character head, exactl
   or a changed recorder list changes them without a comment event), by hand on the default branch
   (`gh workflow run release-gate.yml --ref <default branch> -f pr=<number>`; a dispatch on another branch is refused),
   and on the release pull request's own events (below). All judging runs of a pull request share one concurrency
-  group, keyed by its number, so an older result never overwrites a newer one. A head that no run has evaluated yet
+  group, keyed by its number, so an older result never overwrites a newer one. `evaluate` and `judge` share that
+  group, and GitHub keeps only one waiting run per group: a waiting `judge` is dropped when a newer `evaluate` queues,
+  so a cancelled required run while all three statuses are success means: close and reopen the pull request once
+  more. A head that no run has evaluated yet
   has no status: the required check stays pending and the merge stays blocked.
 - On the release pull request's own `pull_request` event (`develop` -> `main` from this repository) the job `judge`
   never skips. It posts the statuses and ends green only on overall success; it fails on a failure, for a pull request

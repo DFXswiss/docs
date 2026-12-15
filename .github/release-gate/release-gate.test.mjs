@@ -978,11 +978,19 @@ describe('the script as a process', () => {
   });
 
   it('exits 1 on the release pull request event when the gate fails', async () => {
-    const gh = fakeGitHub({ pr: OPEN_INTO_MAIN, comments: [comment(1, 'alice', record('release-review', HEAD, 'fail'))], permissions: { alice: 'write' } });
+    // The cancel is refused: a mutant that turns the failure into pending exits at once instead of waiting
+    // CANCEL_WAIT_SECONDS, and the stderr assertion below still kills it. Only this process test runs a pull_request event.
+    const gh = fakeGitHub({
+      pr: OPEN_INTO_MAIN,
+      comments: [comment(1, 'alice', record('release-review', HEAD, 'fail'))],
+      permissions: { alice: 'write' },
+      fail: { cancel: true },
+    });
     await withServer(gh, async (env) => {
       const result = await runScript({ ...env, MODE: 'evaluate', GITHUB_EVENT_NAME: 'pull_request' });
       assert.equal(result.code, 1);
       assert.match(result.stderr, /release gate fails for/);
+      assert.deepEqual(gh.cancels, []);
     });
   });
 
