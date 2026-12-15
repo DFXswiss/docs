@@ -23,4 +23,9 @@ replaces and weakens none. This repository's row:
   only on a push to `develop`; no workflow builds or tests a pull request (`a38-pr-event.yml` only signals the A38
   guard for the release pull request).
 - Heavy suites: none.
-- Release pull request `develop` -> `main`: it needs no release review and no Cloudflare security review.
+- Release pull request `develop` -> `main`: only its own checks; no release review, no Cloudflare security review and
+  no release gate.
+- `.github/workflows/main-from-develop.yml` (check `Main only from develop`) stays a required check of `main`: it runs
+  on every pull request into `main`, without a job condition (a skipped required check counts as passed), and fails
+  unless the head is exactly `develop` of this repository. A release pull request opened with `GITHUB_TOKEN` gets no
+  run of it until a person closes and reopens the pull request.
