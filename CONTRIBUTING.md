@@ -13,8 +13,8 @@ This section is the single allowed mention of a private repository in this repos
 
 ## Test and review protocol
 
-The A38 [test and review protocol](https://github.com/DFXswiss/agent/blob/develop/docs/a38.md#test-and-review-protocol)
-([ADR-1065](https://github.com/DFXswiss/agent/blob/develop/docs/platform/adr/1065-a38-test-and-review-protocol.md))
+The A38 [test and review protocol](https://github.com/DFXswiss/agent/blob/0aa1b5915ff29d78df30b3527d74134fa2a34b08/docs/a38.md#test-and-review-protocol)
+([ADR-1065](https://github.com/DFXswiss/agent/blob/0aa1b5915ff29d78df30b3527d74134fa2a34b08/docs/platform/adr/1065-a38-test-and-review-protocol.md))
 applies on top of the existing rules of this repository (A38 via `.github/a38.json` and `.github/pr-guard.json`); it
 replaces and weakens none. This repository's row:
 
