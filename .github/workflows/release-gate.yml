@@ -1,0 +1,168 @@
+# release gate: the test and review protocol of docs/a38.md of DFXswiss/agent (section "Test and review protocol",
+# ADR-1065) before every merge of the release pull request develop -> main. The jobs post three commit statuses on the
+# head of a pull request into main (.github/release-gate/release-gate.mjs), each linking the pull request and only when
+# it changed: `release gate / release review` and `release gate / Cloudflare security review` (pending "not recorded
+# yet", success, or failure with a fixed reason) and the overall `release gate` (success only when both items are
+# success, failure when one fails, else pending). Records count only in unedited comments of recorders listed in the
+# Actions variable A38_RELEASE_RECORDERS (only administrators change it) with write access. CONTRIBUTING.md,
+# "Release gate (main)".
+#
+# No job is named like a required status: a skipped job of that name would count as passed.
+#
+# Not secure on its own: any account that can push a branch can add a workflow there that posts a forged status with
+# the source GitHub Actions. The gate holds only with the ruleset "Require workflows to pass" on main, pinned to this
+# file on the default branch (CONTRIBUTING.md); where that ruleset is unavailable, the gate does not hold against it.
+#
+# Verdict: on the release pull request's own pull_request event the job `judge` never skips. It ends green only on
+# overall success and fails on a failure, for a pull request that is closed or not into main, and for a moved head;
+# while the gate is pending it cancels its own run through the API (the check shows cancelled) and fails when the cancel
+# does not land within 300 s. Only that job holds `actions: write`. A ruleset-required workflow runs only on opened,
+# synchronize and reopened, so after the records arrive a person closes and reopens the pull request (or pushes a new
+# commit); editing the title or the text starts no required run. Every other trigger only posts the statuses.
+#
+# Fail-closed: a head without a run has no statuses, so the required check stays pending and the merge stays blocked.
+# The schedule evaluates every open pull request into main again, so a later fail record, a deleted record or a changed
+# recorder list changes the statuses without a comment event. A dispatch is evaluated only on the default branch (job
+# condition and script). Every judging run of a pull request shares one concurrency group keyed by its number.
+#
+# No CI before Review 1 (ADR-902): the pull request event runs only for the release pull request (head develop of this
+# repository into main; GitHub compares the name without case, and the required check "Main only from develop" of
+# main-from-develop.yml rejects every other head), and a comment only when it carries or carried a release record. A
+# record comment on a pull request into develop starts `targets` and `evaluate` for some seconds; they post nothing for
+# a pull request that is not into main. The jobs check out only .github/release-gate and build or test nothing of the
+# repository.
+# It is independent of a38-pr-event.yml and the A38 guard, which listens to "a38 pr event" only.
+
+name: release gate
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+  issue_comment:
+    types: [created, edited, deleted]
+  schedule:
+    - cron: '4,19,34,49 * * * *'
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number into main to evaluate (run it on the default branch)
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  targets:
+    name: Find the pull requests to evaluate
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' &&
+        github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+        (contains(github.event.comment.body, 'A38-RELEASE-RECORD:v1') ||
+          contains(github.event.changes.body.from, 'A38-RELEASE-RECORD:v1')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      prs: ${{ steps.list.outputs.prs }}
+    steps:
+      - name: Checkout the release gate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/release-gate
+
+      - name: List the pull requests
+        id: list
+        env:
+          MODE: list
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number || inputs.pr }}
+        run: node .github/release-gate/release-gate.mjs
+
+  evaluate:
+    name: Evaluate the release records (#${{ matrix.pr }})
+    needs: targets
+    if: needs.targets.outputs.prs != '' && needs.targets.outputs.prs != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        pr: ${{ fromJSON(needs.targets.outputs.prs) }}
+    concurrency:
+      group: release-gate-${{ github.repository }}-pr-${{ matrix.pr }}
+      cancel-in-progress: false
+    # The plain tests take about a second and the evaluation some seconds. The mutation check (29-45 s) runs in PR CI
+    # of DFXswiss/packages, whose copies of .github/release-gate are byte-identical. A comment chain: targets 1 + a wait
+    # behind `judge` of the same pull request 6 + evaluate 2 = 9 minutes.
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - name: Checkout the release gate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/release-gate
+
+      - name: Test the release gate
+        run: |
+          node --version
+          node --test .github/release-gate/release-gate.test.mjs
+
+      - name: Post the statuses
+        env:
+          MODE: evaluate
+          GITHUB_TOKEN: ${{ github.token }}
+          A38_RELEASE_RECORDERS: ${{ vars.A38_RELEASE_RECORDERS }}
+          PR_NUMBER: ${{ matrix.pr }}
+        run: node .github/release-gate/release-gate.mjs
+
+  judge:
+    name: Judge the release pull request
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'develop'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-gate-${{ github.repository }}-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    # 300 s of waiting for its own cancel at most, plus checkout, tests and evaluation. A pull request chain: a wait
+    # behind `evaluate` of the same pull request 2 + judge 6 = 8 minutes.
+    timeout-minutes: 6
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: write
+      # Only this job may cancel a run: its own, while the gate is pending.
+      actions: write
+    steps:
+      - name: Checkout the release gate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/release-gate
+
+      - name: Test the release gate
+        run: |
+          node --version
+          node --test .github/release-gate/release-gate.test.mjs
+
+      - name: Post the statuses and judge
+        env:
+          MODE: evaluate
+          GITHUB_TOKEN: ${{ github.token }}
+          A38_RELEASE_RECORDERS: ${{ vars.A38_RELEASE_RECORDERS }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .github/release-gate/release-gate.mjs
