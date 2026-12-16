@@ -3,8 +3,7 @@
 # Do not add a job-level `if:` that skips on the wrong head: a skipped
 # required check counts as passing.
 # It runs on every pull request into main (a runner for seconds, no secret,
-# read-only token, no checkout) and is a required check of main together with
-# release-gate.yml (CONTRIBUTING.md, "Release gate (main)").
+# read-only token, no checkout).
 
 name: Main source branch
 
