@@ -178,8 +178,6 @@ Invest either once or via standing order (DCA) directly into your hardware walle
 
 More on YouTube in this tutorial video: [Crypto recovery](https://www.youtube.com/watch?v=pUQnjZZho38)
 
-Here you can find more information about DFX in text format: [DFX Newsletter](https://newsletter.dfx.swiss/p/bitcoin-und-kryptowhrungen-direkt-deine-bitbox-ledger-und-trezor-kaufen)
-
 ## Embeddable Toolbox
 DFX provides an embeddable toolbox that allows DFX functionalities to be integrated on external websites. The technical documentation and HTML code are available at https://dfx.swiss/dfx-toolbox.html.   
 
