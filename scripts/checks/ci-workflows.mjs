@@ -284,32 +284,55 @@ export function checkSample(file, sample) {
   return errors;
 }
 
-// The rows of the table; the file holds nothing else.
+// The rows of the table; the file holds nothing else. The table is one block of lines: the header, directly after it
+// the one separator row of HEADER.length cells, then the rows; a blank line inside it would split it.
 export function parseTable(md) {
   const errors = [];
   const rows = [];
   let header = null;
+  let separator = false;
+  let blank = false;
   md.split('\n').forEach((line, i) => {
-    if (line.trim() === '') return;
-    if (!line.startsWith('|')) {
-      errors.push(`line ${i + 1}: the file holds only the table: ${line}`);
+    const at = `line ${i + 1}`;
+    if (line.trim() === '') {
+      if (header) blank = true;
       return;
     }
+    if (!line.startsWith('|')) {
+      errors.push(`${at}: the file holds only the table: ${line}`);
+      return;
+    }
+    if (blank) errors.push(`${at}: a blank line splits the table`);
+    blank = false;
     const parts = line
       .slice(1, line.endsWith('|') ? -1 : undefined)
       .split('|')
       .map((c) => c.trim());
-    if (!header) header = parts;
-    else if (parts.every((c) => /^:?-+:?$/.test(c))) return;
-    else rows.push({ line: i + 1, cells: parts });
+    const isSeparator = parts.every((c) => /^:?-+:?$/.test(c));
+    if (!header) {
+      header = parts;
+    } else if (!separator) {
+      separator = true;
+      if (isSeparator) {
+        if (parts.length !== HEADER.length) errors.push(`${at}: the separator row needs ${HEADER.length} cells`);
+      } else {
+        errors.push(`${at}: the separator row must follow the header`);
+        rows.push({ line: i + 1, cells: parts });
+      }
+    } else if (isSeparator) {
+      errors.push(`${at}: a second separator row`);
+    } else {
+      rows.push({ line: i + 1, cells: parts });
+    }
   });
   if (!header || header.join('|') !== HEADER.join('|')) errors.push(`the table header must be: ${HEADER.join(' | ')}`);
+  else if (!separator) errors.push('the separator row must follow the header');
   return { rows, errors };
 }
 
 // A workflow cell is one or more links joined by ", ", optionally after a short "Name: " prefix (a row of several
 // files), and holds no status word: whether a workflow starts by hand or is disabled shows only as `—` cells.
-const LINK = String.raw`\[[^\]]+\]\([^)]*\)`;
+const LINK = String.raw`\[[^\]]*[^\]\s][^\]]*\]\([^)]*\)`;
 const CELL_SHAPE = new RegExp(String.raw`^(?:[A-Za-z][A-Za-z0-9 ]*: )?${LINK}(?:, ${LINK})*$`);
 const STATUS_WORDS = /\b(manual|manually|by hand|disabled|dispatch|inactive|deprecated|skipped)\b/i;
 

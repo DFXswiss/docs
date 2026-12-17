@@ -391,6 +391,27 @@ test('a heading, prose, a wrong header or a row with another number of cells fai
   has(check(replaced('build', '01:00 |', '01:00 | 2 |')), '6 cells, expected 5');
 });
 
+test('a missing, repeated or misplaced separator row, or a blank line inside the table, fails', () => {
+  const SEP = '| --- | --- | --- | --- | --- |';
+  const lines = md().split('\n');
+  const without = lines.filter((l) => l !== SEP).join('\n');
+  has(check(without), 'line 2: the separator row must follow the header');
+  has(check(`| ${HEADER.join(' | ')} |\n`), 'the separator row must follow the header');
+  has(check(md([ROW.build, SEP, ...others('build')])), 'a second separator row');
+  has(check(md().replace(SEP, '| --- | --- | --- | --- |')), 'the separator row needs 5 cells');
+  has(check(md().replace(SEP, '| :--- | ---: | :---: | --- | - | --- |')), 'the separator row needs 5 cells');
+  assert.deepEqual(check(md().replace(SEP, '| :--- | ---: | :---: | --- | - |')), []);
+  has(check(md([ROW.build, '', ...others('build')])), 'a blank line splits the table');
+  assert.deepEqual(check(`${md()}\n\n`), []);
+  const real = fs.readFileSync(new URL('docs/ci-workflows.md', root), 'utf8').split('\n');
+  has(checkTable([real[0], ...real.slice(2)].join('\n'), repoFiles()), 'the separator row must follow the header');
+});
+
+test('a workflow cell with empty link text fails', () => {
+  has(check(replaced('build', '[Build]', '[ ]')), 'must be only links');
+  has(check(replaced('build', '[Build]', '[]')), 'links no workflow file');
+});
+
 test('formatMean rounds to the nearest second, half up, as mm:ss; meanOf averages a sample', () => {
   assert.equal(formatMean(2.6), '00:03');
   assert.equal(formatMean(24.5), '00:25');
