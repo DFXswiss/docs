@@ -10,10 +10,12 @@
   "repository": "https://github.com/DFXswiss/docs",
   "scripts": {
     "start": "NODE_OPTIONS=--openssl-legacy-provider vuepress dev src",
-    "build": "NODE_OPTIONS=--openssl-legacy-provider vuepress build src"
+    "build": "NODE_OPTIONS=--openssl-legacy-provider vuepress build src",
+    "test": "node --test \"scripts/checks/*.test.mjs\""
   },
   "license": "MIT",
   "devDependencies": {
+    "js-yaml": "^3.14.1",
     "vuepress": "^1.5.3"
   }
 }
