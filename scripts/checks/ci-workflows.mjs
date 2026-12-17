@@ -11,7 +11,7 @@
 //   comment, or a workflow it dispatches with a `head` input, both count as automatic);
 // - `schedule`, `comment`, `CI run`: schedule, issue_comment and workflow_run, which GitHub takes from the default
 //   branch's file only, so they belong to the develop cell.
-// This repository has no staging branch, so no workflow starts there. Every cell of a workflow that starts only by
+// This repository has no staging branch (EXISTING_BRANCHES), so no workflow starts there. Every cell of a workflow that starts only by
 // hand (workflow_dispatch), of a workflow disabled on GitHub and of a canceller (every job skipped on every trigger)
 // is `—`.
 // WORKFLOWS holds the canonical cells of every file and the digest of its full triggers and job conditions; SAMPLES
@@ -37,6 +37,8 @@ import { createHash } from 'node:crypto';
 
 export const DEFAULT_BRANCH = 'develop';
 export const BRANCHES = ['main', 'staging', 'develop'];
+// The branches this repository has; a column of any other branch is `—` in every row.
+export const EXISTING_BRANCHES = new Set(['main', 'develop']);
 export const DISABLED = new Set(['prd.yaml']);
 export const MAX_SAMPLE = 20;
 
@@ -48,7 +50,9 @@ export const MAX_SAMPLE = 20;
 // between jobs are not counted and parallel jobs are not counted twice. Cancelled, failed and all-skipped runs do not
 // count. The mean is the arithmetic mean of these active times; an empty sample shows `—`.
 // Counts: a38-guard.yml 20, a38-pr-event.yml 5, auto-release-pr.yaml 9, dev.yaml 7, main-from-develop.yml 4,
-// prd.yaml 0 (disabled, no run in the window).
+// prd.yaml 0 (disabled, no run in the window). The oldest auto-release-pr.yaml run (44224828048) is a workflow_dispatch
+// run from another branch with another job; it is part of the measurement as delivered, and without it the cell would
+// show the same 00:07 (53 / 8 seconds).
 // Reproduce: repeat the queries with the same filters and cutoff; later runs change the sample, so a new measurement
 // replaces a whole entry here, and the table cell follows. Limits: the samples are small (n below 20 for all but the
 // guard), runner speed varies between runs, and the mean is no limit and no estimate of one run.
@@ -203,6 +207,7 @@ export function expectedLabels(file, doc, branch) {
   const on = eventsOf(doc.on);
   const ifs = conditionsOf(doc).join('\n');
   const labels = new Set();
+  if (!EXISTING_BRANCHES.has(branch)) return labels;
   if (isManualOnly(doc) || DISABLED.has(file) || isCanceller(doc)) return labels;
   if ('push' in on && matches(on.push, branch)) labels.add('push');
   if ('pull_request' in on && matches(on.pull_request, branch)) {
@@ -297,6 +302,12 @@ export function parseTable(md) {
   return { rows, errors };
 }
 
+// A workflow cell is one or more links joined by ", ", optionally after a short "Name: " prefix (a row of several
+// files), and holds no status word: whether a workflow starts by hand or is disabled shows only as `—` cells.
+const LINK = String.raw`\[[^\]]+\]\([^)]*\)`;
+const CELL_SHAPE = new RegExp(String.raw`^(?:[A-Za-z][A-Za-z0-9 ]*: )?${LINK}(?:, ${LINK})*$`);
+const STATUS_WORDS = /\b(manual|manually|by hand|disabled|dispatch|inactive|deprecated|skipped)\b/i;
+
 // The files a workflow cell links, or the GitHub-managed workflow it names.
 function filesOf(cell, dynamic) {
   const links = [...cell.matchAll(/\[[^\]]+\]\(([^)]*)\)/g)].map((m) => m[1]);
@@ -306,6 +317,10 @@ function filesOf(cell, dynamic) {
   }
   const bad = links.find((l) => !/^\.\.\/\.github\/workflows\/[^/]+\.ya?ml$/.test(l));
   if (bad) return { error: `link ${bad} is not ../.github/workflows/<file>.yml or .yaml` };
+  if (!CELL_SHAPE.test(cell)) {
+    return { error: `"${cell}" must be only links, joined by ", " after an optional "Name: " prefix` };
+  }
+  if (STATUS_WORDS.test(cell)) return { error: `"${cell}" names a status; the branch cells say it` };
   return { files: links.map((l) => l.slice('../.github/workflows/'.length)) };
 }
 

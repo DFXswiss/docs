@@ -10,6 +10,7 @@ import {
   DEFAULT_BRANCH,
   DISABLED,
   DYNAMIC,
+  EXISTING_BRANCHES,
   HEADER,
   MAX_SAMPLE,
   SAMPLES,
@@ -197,6 +198,23 @@ test('a link to no workflow file, or a row that links nothing and is no GitHub-m
   has(check(replaced('build', '../.github/workflows/build.yml', 'build.yml')), 'link build.yml is not');
   has(check(replaced('build', '.github/workflows/build.yml', '.github/workflows/build.json')), 'is not');
   has(check(replaced('dyn', 'Q (GitHub-managed)', 'Old')), '"Old" links no workflow file');
+});
+
+test('a workflow cell with prose or a status label beside or inside its links fails', () => {
+  const link = '[PRD](../.github/workflows/prd.yaml)';
+  has(check(replaced('prd', link, `${link} manual only`)), 'must be only links');
+  has(check(replaced('prd', link, `${link} (disabled)`)), 'must be only links');
+  has(check(replaced('prd', link, `Deploy ${link}`)), 'must be only links');
+  has(check(replaced('prd', link, `${link}; [x](../.github/workflows/hand.yaml)`)), 'must be only links');
+  has(check(replaced('prd', '[PRD]', '[PRD, disabled]')), 'names a status');
+  has(check(replaced('hand', '[Hand]', '[Manual: run by hand]')), 'names a status');
+  has(check(replaced('cancel', 'Cancel:', 'Skipped:')), 'names a status');
+  has(check(replaced('dyn', 'Q (GitHub-managed)', 'Q (GitHub-managed) manual')), 'is no GitHub-managed workflow');
+  const real = fs.readFileSync(new URL('docs/ci-workflows.md', root), 'utf8');
+  has(
+    checkTable(real.replace('(../.github/workflows/prd.yaml)', '(../.github/workflows/prd.yaml) manual'), repoFiles()),
+    'must be only links',
+  );
   has(check(md(others('dyn'))), 'missing row for dynamic/q');
 });
 
@@ -268,7 +286,11 @@ test('expectedLabels reads pushes, pull requests by target, release conditions a
     jobs: { a: {} },
   };
   assert.deepEqual([...expectedLabels('x.yml', doc, 'main')], ['PR']);
-  assert.deepEqual([...expectedLabels('x.yml', doc, 'staging')], ['push', 'PR']);
+  // staging does not exist in this repository: an unfiltered trigger starts nothing there.
+  assert.deepEqual([...expectedLabels('x.yml', doc, 'staging')], []);
+  assert.deepEqual([...expectedLabels('x.yml', { on: { push: null, pull_request: null } }, 'staging')], []);
+  assert.deepEqual([...expectedLabels('x.yml', { on: { push: null, pull_request: null } }, 'main')], ['push', 'PR']);
+  assert.ok(EXISTING_BRANCHES.has('main') && EXISTING_BRANCHES.has('develop') && !EXISTING_BRANCHES.has('staging'));
   assert.deepEqual([...expectedLabels('x.yml', doc, 'develop')], ['push', 'PR', 'comment', 'CI run']);
   assert.deepEqual([...expectedLabels('x.yml', { on: 'push' }, 'main')], ['push']);
   assert.deepEqual([...expectedLabels('x.yml', { on: ['workflow_dispatch'] }, 'develop')], []);
