@@ -29,3 +29,13 @@ replaces and weakens none. This repository's row:
   without a job condition, and fails unless the head is exactly `develop` of this repository. The `opened` event of a
   release pull request opened with `GITHUB_TOKEN` starts no run of it; a run starts with the next push to `develop` by
   a person or an App, or when a person closes and reopens the pull request.
+
+### Default CI budget
+
+All automatic CI triggered by one push to a branch or one pull request update must use **at most 10 runner-minutes in
+total**. Sum the running time of all jobs across workflows, including parallel jobs and automatic follow-ups. Queue
+time does not count.
+
+Choose automatic checks by the risk of the change, the value of early feedback and the runner time they cost.
+Prioritize fast checks that catch consequential failures and avoid duplicate work. Move all work beyond the budget to
+manually triggered workflows. Required checks remain required even when run manually.
