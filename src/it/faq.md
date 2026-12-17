@@ -178,8 +178,6 @@ Investi una volta o tramite ordine permanente (DCA) direttamente nel tuo portafo
 
 Maggiori informazioni su YouTube in questo video tutorial: [Recupero crypto](https://www.youtube.com/watch?v=pUQnjZZho38)
 
-Qui puoi trovare ulteriori informazioni su DFX in formato testo: [Newsletter DFX](https://newsletter.dfx.swiss/p/bitcoin-und-kryptowhrungen-direkt-deine-bitbox-ledger-und-trezor-kaufen)
-
 ## Toolbox incorporabile
 DFX fornisce una toolbox incorporabile che consente di integrare le funzionalità DFX su siti Web esterni. La documentazione tecnica e il codice HTML sono disponibili su https://dfx.swiss/dfx-toolbox.html.   
 
