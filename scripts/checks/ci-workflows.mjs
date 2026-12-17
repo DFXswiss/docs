@@ -11,9 +11,9 @@
 //   comment, or a workflow it dispatches with a `head` input, both count as automatic);
 // - `schedule`, `comment`, `CI run`: schedule, issue_comment and workflow_run, which GitHub takes from the default
 //   branch's file only, so they belong to the develop cell.
-// This repository has no staging branch (EXISTING_BRANCHES), so no workflow starts there. Every cell of a workflow that starts only by
-// hand (workflow_dispatch), of a workflow disabled on GitHub and of a canceller (every job skipped on every trigger)
-// is `—`.
+// This repository has no staging branch (EXISTING_BRANCHES), so no workflow starts there. Every cell of a workflow
+// that starts only by hand (workflow_dispatch), of a workflow disabled on GitHub and of a canceller (every job skipped
+// on every trigger) is `—`.
 // WORKFLOWS holds the canonical cells of every file and the digest of its full triggers and job conditions; SAMPLES
 // holds the measured runs. checkTable() fails when
 // - a workflow file is linked by no row or by two, a link names no workflow file, or a row without a link is no
@@ -320,7 +320,9 @@ function filesOf(cell, dynamic) {
   if (!CELL_SHAPE.test(cell)) {
     return { error: `"${cell}" must be only links, joined by ", " after an optional "Name: " prefix` };
   }
-  if (STATUS_WORDS.test(cell)) return { error: `"${cell}" names a status; the branch cells say it` };
+  // The words count in the visible text only, not in the link targets (a file may be named manual-approval.yml).
+  if (STATUS_WORDS.test(cell.replace(/\]\([^)]*\)/g, ']')))
+    return { error: `"${cell}" names a status; the branch cells say it` };
   return { files: links.map((l) => l.slice('../.github/workflows/'.length)) };
 }
 

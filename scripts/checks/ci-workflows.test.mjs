@@ -210,6 +210,17 @@ test('a workflow cell with prose or a status label beside or inside its links fa
   has(check(replaced('hand', '[Hand]', '[Manual: run by hand]')), 'names a status');
   has(check(replaced('cancel', 'Cancel:', 'Skipped:')), 'names a status');
   has(check(replaced('dyn', 'Q (GitHub-managed)', 'Q (GitHub-managed) manual')), 'is no GitHub-managed workflow');
+  // A status word in a file name (the link target) is no status label.
+  const approval = FILES['hand.yaml'];
+  const files = { ...FILES, 'manual-approval.yml': approval };
+  const opts = {
+    ...OPTS,
+    samples: { ...OPTS.samples, 'manual-approval.yml': [] },
+    workflows: { ...OPTS.workflows, 'manual-approval.yml': { ...NO, digest: digestOf(approval) } },
+  };
+  const row = (name) => `| [${name}](../.github/workflows/manual-approval.yml) | — | — | — | — |`;
+  assert.deepEqual(checkTable(md([...Object.values(ROW), row('Approval')]), files, opts), []);
+  has(checkTable(md([...Object.values(ROW), row('Manual approval')]), files, opts), 'names a status');
   const real = fs.readFileSync(new URL('docs/ci-workflows.md', root), 'utf8');
   has(
     checkTable(real.replace('(../.github/workflows/prd.yaml)', '(../.github/workflows/prd.yaml) manual'), repoFiles()),
