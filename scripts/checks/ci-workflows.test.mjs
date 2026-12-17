@@ -120,7 +120,10 @@ const FILES = {
       pull_request: { branches: ['main'] },
       workflow_dispatch: { inputs: { head: { type: 'string' } } },
     },
-    jobs: { a: { if: "github.head_ref == 'develop' && github.base_ref == 'main'" }, b: {} },
+    jobs: {
+      a: { if: "github.event_name == 'push' || (github.head_ref == 'develop' && github.base_ref == 'main')" },
+      b: { if: "github.event_name == 'push' || (github.base_ref == 'main' && github.head_ref == 'develop')" },
+    },
   },
   'gate.yml': {
     on: { issue_comment: { types: ['created'] }, schedule: [{ cron: '1 * * * *' }], workflow_dispatch: null },
@@ -315,6 +318,16 @@ test('expectedLabels reads pushes, pull requests by target, release conditions a
   ];
   for (const cond of either) assert.deepEqual([...expectedLabels('r.yml', release(cond), 'main')], ['release PR']);
   assert.deepEqual([...expectedLabels('r.yml', release("github.base_ref == 'main'"), 'main')], ['PR']);
+  // One job without the release condition runs on every pull request into main.
+  const mixed = { ...release(either[0]), jobs: { a: { if: either[0] }, b: {} } };
+  assert.deepEqual([...expectedLabels('r.yml', mixed, 'main')], ['PR']);
+  // A push filter of tags alone starts nothing on a branch push; one with branches still does.
+  const push = (cfg) => [...expectedLabels('t.yml', { on: { push: cfg } }, 'develop')];
+  assert.deepEqual(push({ tags: ['v*'] }), []);
+  assert.deepEqual(push({ 'tags-ignore': ['x'] }), []);
+  assert.deepEqual(push({ tags: ['v*'], branches: ['develop'] }), ['push']);
+  assert.deepEqual(push({ 'branches-ignore': ['main'], tags: ['v*'] }), ['push']);
+  assert.deepEqual(push({ paths: ['src/**'] }), ['push']);
 });
 
 test('parseCell reads labels or —', () => {

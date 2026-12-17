@@ -6,7 +6,7 @@
 // by ` + `, or is `—`:
 // - `push`: a push to that branch;
 // - `PR`: a pull request into that branch (the target branch); `release PR`: only the release pull request into it,
-//   as its job conditions require (a condition on github.base_ref of that branch and on github.head_ref);
+//   as its job conditions require (every job's condition is on github.base_ref of that branch and on github.head_ref);
 // - `PR after Review 1`: a pull request into develop once its Review 1 comment exists (a gate that starts on the
 //   comment, or a workflow it dispatches with a `head` input, both count as automatic);
 // - `schedule`, `comment`, `CI run`: schedule, issue_comment and workflow_run, which GitHub takes from the default
@@ -32,7 +32,7 @@
 // The live settings below are no part of the repository and were read from the GitHub REST API (cutoff
 // 2026-12-17T22:14:17Z): GET /repos/DFXswiss/docs (default_branch develop) and GET
 // /repos/DFXswiss/docs/actions/workflows (state). prd.yaml is disabled_manually. The registration pr.yaml has no file
-// any more and is not listed; no GitHub-managed (dynamic) workflow is registered.
+// and is not listed; no GitHub-managed (dynamic) workflow is registered.
 import { createHash } from 'node:crypto';
 
 export const DEFAULT_BRANCH = 'develop';
@@ -187,18 +187,23 @@ export function isManualOnly(doc) {
   return events.length > 0 && events.every((e) => e === 'workflow_dispatch');
 }
 
-// Whether a push or pull_request filter of a trigger matches a branch.
+// Whether a push or pull_request filter of a trigger matches a branch. A push filter of tags alone (tags or
+// tags-ignore without branches or branches-ignore) starts nothing on a branch push.
 function matches(cfg, branch) {
   if (cfg?.branches) return cfg.branches.includes(branch);
-  return !(cfg?.['branches-ignore'] ?? []).includes(branch);
+  if (cfg?.['branches-ignore']) return !cfg['branches-ignore'].includes(branch);
+  return !(cfg?.tags || cfg?.['tags-ignore']);
 }
 
-// Whether the job conditions limit a pull request into a branch to the release pull request: a condition on
-// github.base_ref of that branch together with one on github.head_ref, in either order.
-function releaseOnly(ifs, branch) {
-  return ifs
-    .split('\n')
-    .some((c) => c.includes(`github.base_ref == '${branch}'`) && c.includes("github.head_ref == '"));
+// Whether the job conditions limit a pull request into a branch to the release pull request: every job's condition
+// names github.base_ref of that branch together with github.head_ref, in either order. One job without such a
+// condition runs on every pull request into the branch.
+function releaseOnly(doc, branch) {
+  const conds = conditionsOf(doc);
+  return (
+    conds.length > 0 &&
+    conds.every((c) => c.includes(`github.base_ref == '${branch}'`) && c.includes("github.head_ref == '"))
+  );
 }
 
 // The labels the YAML gives a branch cell, by the rules at the top of this file: none for a workflow that starts only
@@ -211,7 +216,7 @@ export function expectedLabels(file, doc, branch) {
   if (isManualOnly(doc) || DISABLED.has(file) || isCanceller(doc)) return labels;
   if ('push' in on && matches(on.push, branch)) labels.add('push');
   if ('pull_request' in on && matches(on.pull_request, branch)) {
-    labels.add(releaseOnly(ifs, branch) ? 'release PR' : 'PR');
+    labels.add(releaseOnly(doc, branch) ? 'release PR' : 'PR');
   }
   if (branch === DEFAULT_BRANCH) {
     const gate = ifs.includes('First review with ') || 'head' in (on.workflow_dispatch?.inputs ?? {});
