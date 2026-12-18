@@ -20,7 +20,7 @@ caso `app.dfx.swiss`, compresi gli indirizzi sottostanti.
 
 | Domanda                                    | Risposta                                                                                                                     |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Dove si trovano le chiavi?                 | Sul dispositivo dell’utente, che le calcola dalla passkey al momento dell’accesso; per un wallet con password le decifra con la password.                                           |
+| Dove si trovano le chiavi?                 | Sul dispositivo dell’utente, che per un wallet senza password le calcola al momento dell’accesso da un valore che la passkey fornisce nel browser; senza questo valore il wallet resta bloccato. Per un wallet con password decifra le 12 parole con la password e ne calcola le chiavi.                                           |
 | DFX può accedere ai fondi?                 | Il server wallet di DFX non possiede né le chiavi né parole di recupero leggibili. Senza di esse non può firmare alcun pagamento. |
 | Un sito di phishing può usare la passkey?  | Non da un altro dominio. Il browser offre la passkey solo su `app.dfx.swiss` e sugli indirizzi sottostanti, che solo DFX può creare. Inoltre il server accetta un accesso solo esattamente da `https://app.dfx.swiss`.                        |
 | Cosa succede se la passkey va persa?       | Con le 12 parole di recupero il wallet si apre in un altro wallet Bitcoin, a condizione che l’utente le abbia annotate prima. |
@@ -55,8 +55,8 @@ Una copia di un sito è spesso difficile da riconoscere a occhio nudo. Con una p
 l’indirizzo, non l’utente. Su `app.dfx.swiss` il browser offre la passkey dopo la conferma dell’utente, e l’accesso
 prosegue. Su un sito di un altro dominio, anche se ha lo stesso aspetto, il browser non offre la passkey: senza passkey
 non c’è alcuna chiave. Anche pagine a indirizzi sotto `app.dfx.swiss` potrebbero usarla;
-solo DFX, a cui appartiene il dominio, può crearli. Il codice del wallet stabilisce che nessun indirizzo sotto
-`app.dfx.swiss` possa mai fornire codice di programma, perché per un wallet senza password il valore che la passkey
+solo DFX, a cui appartiene il dominio, può crearli. La protezione regge solo finché DFX non fornisce codice di
+programma da nessun indirizzo sotto `app.dfx.swiss`, perché per un wallet senza password il valore che la passkey
 fornisce al wallet basta per calcolare le 12 parole. Inoltre il server accetta un accesso solo esattamente da `https://app.dfx.swiss`.
 
 ### Come è realizzato il legame con DFX
@@ -112,18 +112,18 @@ un limite calcolato dal tasso veloce attuale del server o un decimo dell’impor
 
 | Situazione                       | Comportamento                                                                                                                                                                                                          |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Apertura                         | Con la passkey, e per un wallet con password anche con la password, a meno che il dispositivo non abbia memorizzato lo sblocco. Una conferma sul dispositivo è obbligatoria a ogni accesso.                                                                                                                                            |
+| Apertura                         | Con la passkey. Un wallet senza password ha bisogno anche del valore PRF della passkey fornito dal browser; un wallet con password ha bisogno invece della password, a meno che il dispositivo non abbia memorizzato lo sblocco. Una conferma sul dispositivo è obbligatoria a ogni accesso.                                                                                                                                            |
 | Pagamento con il wallet aperto   | L’utente lo conferma sulla pagina di verifica, per una vendita a DFX sulla pagina di vendita. Non c’è un’ulteriore richiesta della passkey per ogni pagamento.                                                                                                       |
-| Blocco automatico                | Dopo 15 minuti senza attività. Poi serve di nuovo un accesso. Un pagamento in corso può ritardare brevemente il blocco.                                                                                                |
+| Blocco automatico                | Dopo 15 minuti senza attività. L’app lo verifica ogni 30 secondi; in una scheda in secondo piano, solo quando torna visibile. Poi serve di nuovo un accesso. Un pagamento in corso può ritardare brevemente il blocco.                                                                                                |
 | Durata massima di una sessione   | 12 ore.                                                                                                                                                                                                                |
-| Ricaricare o nuova scheda        | Entro questi limiti il wallet resta aperto in questo browser, anche in una nuova scheda finché nessun’altra scheda lo tiene, a condizione che il server confermi la sessione. Se il server non è raggiungibile, l’app mostra al massimo l’ultimo stato mostrato, in sola lettura, se sul dispositivo ce n’è una copia corrispondente; per un wallet con password, solo se il dispositivo ha memorizzato lo sblocco. Per un wallet senza password le 12 parole sono conservate a questo scopo nel browser, cifrate due volte. Per aprirle servono una chiave di questo browser e una seconda, che il server rilascia solo per la sessione in corso. Un wallet con password non conserva parole nel browser; si apre con lo sblocco memorizzato sul dispositivo o chiede la password. |
+| Ricaricare o nuova scheda        | Entro questi limiti il wallet resta aperto in questo browser, anche in una nuova scheda finché nessun’altra scheda lo tiene (se il browser supporta Web Locks), a condizione che il server confermi la sessione. Se il server non è raggiungibile, l’app mostra al massimo l’ultimo stato mostrato, in sola lettura, se sul dispositivo ce n’è una copia corrispondente; per un wallet con password, solo se il dispositivo ha memorizzato lo sblocco. Per un wallet senza password le 12 parole sono conservate a questo scopo nel browser, cifrate due volte. Per aprirle servono una chiave di questo browser e una seconda, che il server rilascia solo per la sessione in corso. Un wallet con password non conserva parole nel browser; si apre con lo sblocco memorizzato sul dispositivo o chiede la password. |
 | Disconnessione                   | Blocca il wallet e impedisce che questa copia lo riapra con un normale ricaricamento. Poi l’app tenta di cancellare la copia e di terminare la sessione sul server. Se la disconnessione sul server non riesce, la sessione sul server può restare valida fino alla scadenza, al massimo 12 ore dopo l’accesso. Sui dispositivi condivisi bisognerebbe sempre disconnettersi.                                                                                                             |
 | *Bloccare passkey*               | Possibile nelle impostazioni, ed è definitivo. Tutte le sessioni terminano. Se è l’unica passkey, l’app avverte e chiede una conferma aggiuntiva.                                                                     |
 
 ## Ripristino
 
 Le 12 parole di recupero sono la chiave maestra. Aprono il wallet anche se la passkey manca o se DFX non è
-raggiungibile. Le due vie d’accesso al wallet sono la passkey, per un wallet con password insieme alla password a meno che il dispositivo non abbia memorizzato lo sblocco, e le 12 parole.
+raggiungibile. Le due vie d’accesso al wallet sono la passkey, alle condizioni indicate sopra per l’apertura, e le 12 parole.
 
 - **Disponibili nel wallet aperto.** Le parole si trovano in
   *Impostazioni → Esportazione → Esportare la frase di recupero*. Prima l’utente conferma sei avvisi di sicurezza e

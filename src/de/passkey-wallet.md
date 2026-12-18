@@ -20,7 +20,7 @@ Geräte-PIN. Die Website bekommt den Passkey selbst nie zu sehen. Und er gehört
 
 | Frage                                       | Antwort                                                                                                                       |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Wo liegen die Schlüssel?                    | Auf dem Gerät des Nutzers. Es berechnet sie bei der Anmeldung aus dem Passkey; bei einer Wallet mit Passwort entschlüsselt es sie mit dem Passwort.                                                |
+| Wo liegen die Schlüssel?                    | Auf dem Gerät des Nutzers. Bei einer Wallet ohne Passwort berechnet es sie bei der Anmeldung aus einem Wert, den der Passkey im Browser liefert; ohne diesen Wert bleibt die Wallet gesperrt. Bei einer Wallet mit Passwort entschlüsselt es die 12 Wörter mit dem Passwort und berechnet daraus die Schlüssel.                                                |
 | Kann DFX auf das Guthaben zugreifen?        | Der Wallet-Server von DFX besitzt weder Schlüssel noch lesbare Wiederherstellungswörter. Ohne sie kann er keine Zahlung unterschreiben. |
 | Kann eine Phishing-Seite den Passkey nutzen? | Nicht von einer anderen Domain aus. Der Browser bietet den Passkey nur auf `app.dfx.swiss` und Adressen darunter an, und diese kann nur DFX einrichten. Zudem nimmt der Server eine Anmeldung nur von genau `https://app.dfx.swiss` an.       |
 | Was ist, wenn der Passkey verloren geht?    | Mit den 12 Wiederherstellungswörtern lässt sich die Wallet in einer anderen Bitcoin-Wallet öffnen, sofern der Nutzer sie vorher notiert hat. |
@@ -55,8 +55,8 @@ Eine nachgebaute Seite ist mit blossem Auge oft schwer zu erkennen. Beim Passkey
 nicht der Nutzer. Auf `app.dfx.swiss` bietet der Browser den Passkey nach der Bestätigung des Nutzers an, und die
 Anmeldung geht weiter. Auf einer Seite unter einer anderen Domain, auch wenn sie gleich aussieht, bietet der Browser den
 Passkey nicht an: Ohne Passkey gibt es keinen Schlüssel. Seiten unter Adressen unterhalb von `app.dfx.swiss`
-könnten ihn ebenfalls nutzen; einrichten kann sie nur DFX, der die Domain gehört. Der Code der Wallet legt fest, dass unterhalb von
-`app.dfx.swiss` nie eine Adresse Programmcode ausliefern darf, denn bei einer Wallet ohne Passwort genügt der Wert, den
+könnten ihn ebenfalls nutzen; einrichten kann sie nur DFX, der die Domain gehört. Der Schutz hält nur, solange DFX unter keiner Adresse unterhalb von
+`app.dfx.swiss` Programmcode ausliefert, denn bei einer Wallet ohne Passwort genügt der Wert, den
 der Passkey für die Wallet liefert, um die 12 Wörter zu berechnen. Der Server nimmt eine Anmeldung zudem nur von genau
 `https://app.dfx.swiss` an.
 
@@ -115,18 +115,18 @@ aktuellen schnellen Satz des Servers berechnete Grenze überschreitet oder mehr 
 
 | Situation                  | Verhalten                                                                                                                                                                                                                |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Öffnen                     | Mit dem Passkey, bei einer Wallet mit Passwort zudem mit dem Passwort, sofern das Gerät die Entsperrung nicht gemerkt hat. Eine Bestätigung am Gerät ist bei jeder Anmeldung Pflicht.                                                                                                                                              |
+| Öffnen                     | Mit dem Passkey. Eine Wallet ohne Passwort braucht zudem den PRF-Wert des Passkeys vom Browser; eine Wallet mit Passwort braucht stattdessen das Passwort, sofern das Gerät die Entsperrung nicht gemerkt hat. Eine Bestätigung am Gerät ist bei jeder Anmeldung Pflicht.                                                                                                                                              |
 | Zahlung bei offener Wallet | Der Nutzer bestätigt sie auf der Prüfseite, bei einem Verkauf an DFX auf der Verkaufsseite. Eine weitere Passkey-Abfrage je Zahlung gibt es nicht.                                                                                                                       |
-| Automatische Sperre        | Nach 15 Minuten ohne Aktivität. Danach ist wieder eine Anmeldung nötig. Eine gerade laufende Zahlung kann die Sperre kurz aufschieben.                                                                                      |
+| Automatische Sperre        | Nach 15 Minuten ohne Aktivität. Die App prüft das alle 30 Sekunden, in einem Tab im Hintergrund erst, wenn er wieder angezeigt wird. Danach ist wieder eine Anmeldung nötig. Eine gerade laufende Zahlung kann die Sperre kurz aufschieben.                                                                                      |
 | Höchstdauer einer Sitzung  | 12 Stunden.                                                                                                                                                                                                              |
-| Neu laden oder neuer Tab   | Innerhalb dieser Zeiten bleibt die Wallet in diesem Browser offen, auch in einem neuen Tab, solange kein anderer Tab sie hält, sofern der Server die Sitzung bestätigt. Ist der Server nicht erreichbar, zeigt die App höchstens den zuletzt angezeigten Stand zum Lesen an, sofern eine passende Kopie davon auf dem Gerät liegt; bei einer Wallet mit Passwort nur, wenn das Gerät die Entsperrung gemerkt hat. Bei einer Wallet ohne Passwort liegen dafür die 12 Wörter doppelt verschlüsselt im Browser. Zum Öffnen braucht es einen Schlüssel dieses Browsers und einen zweiten, den der Server nur für die laufende Sitzung herausgibt. Eine Wallet mit Passwort legt keine Wörter im Browser ab; sie öffnet sich mit der auf dem Gerät gemerkten Entsperrung oder fragt nach dem Passwort. |
+| Neu laden oder neuer Tab   | Innerhalb dieser Zeiten bleibt die Wallet in diesem Browser offen, auch in einem neuen Tab, solange kein anderer Tab sie hält (wo der Browser Web Locks unterstützt), sofern der Server die Sitzung bestätigt. Ist der Server nicht erreichbar, zeigt die App höchstens den zuletzt angezeigten Stand zum Lesen an, sofern eine passende Kopie davon auf dem Gerät liegt; bei einer Wallet mit Passwort nur, wenn das Gerät die Entsperrung gemerkt hat. Bei einer Wallet ohne Passwort liegen dafür die 12 Wörter doppelt verschlüsselt im Browser. Zum Öffnen braucht es einen Schlüssel dieses Browsers und einen zweiten, den der Server nur für die laufende Sitzung herausgibt. Eine Wallet mit Passwort legt keine Wörter im Browser ab; sie öffnet sich mit der auf dem Gerät gemerkten Entsperrung oder fragt nach dem Passwort. |
 | Abmelden                   | Sperrt die Wallet und verhindert, dass diese Kopie sie beim normalen Neuladen wieder öffnet. Danach versucht die App, die Kopie zu löschen und die Sitzung auf dem Server zu beenden. Schlägt das Abmelden beim Server fehl, kann die Sitzung auf dem Server bis zu ihrem Ablauf gültig bleiben, höchstens 12 Stunden nach der Anmeldung. Auf gemeinsam genutzten Geräten sollte man sich immer abmelden.                                                                                                              |
 | Passkey sperren            | In den Einstellungen möglich und endgültig. Alle Sitzungen enden. Ist es der einzige Passkey, warnt die App und verlangt eine zusätzliche Bestätigung.                                                                    |
 
 ## Wiederherstellung
 
 Die 12 Wiederherstellungswörter sind der Generalschlüssel. Mit ihnen lässt sich die Wallet auch dann öffnen, wenn der
-Passkey fehlt oder DFX nicht erreichbar ist. Die beiden Wege in die Wallet sind der Passkey, bei einer Wallet mit Passwort zusammen mit dem Passwort, sofern das Gerät die Entsperrung nicht gemerkt hat, und die 12 Wörter.
+Passkey fehlt oder DFX nicht erreichbar ist. Die beiden Wege in die Wallet sind der Passkey, unter den oben beim Öffnen genannten Bedingungen, und die 12 Wörter.
 
 - **In der geöffneten Wallet abrufbar.** Die Wörter stehen unter
   *Einstellungen → Export → Wiederherstellungsphrase exportieren*. Vorher bestätigt der Nutzer sechs

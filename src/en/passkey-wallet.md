@@ -20,7 +20,7 @@ including the addresses below it.
 
 | Question                             | Answer                                                                                                                   |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Where are the keys?                  | On the user's device. It calculates them from the passkey at sign-in; for a wallet with a password, it decrypts them with the password.                                                    |
+| Where are the keys?                  | On the user's device. For a wallet without a password, it calculates them at sign-in from a value the passkey returns in the browser; without this value, the wallet stays locked. For a wallet with a password, it decrypts the 12 words with the password and calculates the keys from them.                                                    |
 | Can DFX access the funds?            | The DFX wallet server holds neither keys nor readable recovery words. Without them it cannot sign a payment.            |
 | Can a phishing site use the passkey? | Not from another domain. The browser offers the passkey only on `app.dfx.swiss` and addresses below it, which only DFX can set up. The server also accepts a sign-in only from exactly `https://app.dfx.swiss`.                      |
 | What if the passkey is lost?         | The 12 recovery words open the wallet in another Bitcoin wallet, provided the user wrote them down beforehand.          |
@@ -55,8 +55,8 @@ A copied page is often hard to spot with the naked eye. With a passkey, it is th
 address, not the user. On `app.dfx.swiss`, the browser offers the passkey after the user confirms, and the
 sign-in goes ahead. On a page at another domain, even one that looks the same, the browser does not offer the passkey: without
 the passkey there is no key. Pages at addresses below `app.dfx.swiss` could also use
-it; only DFX, which owns the domain, can set them up. The wallet's code sets the rule that no address below
-`app.dfx.swiss` may ever serve program code, because for a wallet without a password the value the passkey returns
+it; only DFX, which owns the domain, can set them up. The protection holds only as long as DFX serves no program code
+at any address below `app.dfx.swiss`, because for a wallet without a password the value the passkey returns
 for the wallet is enough to calculate the 12 words. The server also accepts a sign-in only from exactly `https://app.dfx.swiss`.
 
 ### How the wallet is tied to DFX
@@ -112,18 +112,18 @@ fast rate or is more than a tenth of the amount.
 
 | Situation                       | Behaviour                                                                                                                                                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Opening                         | With the passkey, for a wallet with a password also with the password unless this device remembers the unlock. Confirmation on the device is mandatory at every sign-in.                                                                                                                                  |
+| Opening                         | With the passkey. A wallet without a password also needs the passkey's PRF value from the browser; a wallet with a password needs the password instead, unless this device remembers the unlock. Confirmation on the device is mandatory at every sign-in.                                                                                                                                  |
 | Paying while the wallet is open | The user confirms on the review page, for a sale to DFX on the sale page. There is no additional passkey prompt for each payment.                                                                                                               |
-| Automatic lock                  | After 15 minutes without activity. Signing in is then required again. A payment in progress can briefly delay the lock.                                                                                    |
+| Automatic lock                  | After 15 minutes without activity. The app checks this every 30 seconds; in a tab in the background, only once the tab is shown again. Signing in is then required again. A payment in progress can briefly delay the lock.                                                                                    |
 | Maximum session length          | 12 hours.                                                                                                                                                                                                     |
-| Reloading or new tab            | Within these limits the wallet stays open in this browser, also in a new tab as long as no other tab holds it, provided the server confirms the session. If the server cannot be reached, the app shows at most the last displayed state, read-only, if a matching copy of it is on this device; for a wallet with a password, only if this device remembers the unlock. For a wallet without a password, the 12 words are kept in the browser for this purpose, encrypted twice. Opening them takes one key held by this browser and a second one that the server hands out only for the current session. A wallet with a password keeps no words in the browser; it opens with the unlock remembered on this device or asks for the password. |
+| Reloading or new tab            | Within these limits the wallet stays open in this browser, also in a new tab as long as no other tab holds it (where the browser supports Web Locks), provided the server confirms the session. If the server cannot be reached, the app shows at most the last displayed state, read-only, if a matching copy of it is on this device; for a wallet with a password, only if this device remembers the unlock. For a wallet without a password, the 12 words are kept in the browser for this purpose, encrypted twice. Opening them takes one key held by this browser and a second one that the server hands out only for the current session. A wallet with a password keeps no words in the browser; it opens with the unlock remembered on this device or asks for the password. |
 | Signing out                     | Locks the wallet and prevents this copy from opening it again on a normal reload. The app then tries to delete the copy and to end the session on the server. If the server sign-out fails, the session on the server can stay valid until it expires, at most 12 hours after sign-in. Users should always sign out on shared devices.                                                                                                                     |
 | Block passkey                   | Possible in the settings, and permanent. All sessions end. If it is the only passkey, the app warns the user and asks for an additional confirmation.                                                       |
 
 ## Recovery
 
 The 12 recovery words are the master key. They open the wallet even if the passkey is missing or DFX cannot be
-reached. The two ways into the wallet are the passkey, for a wallet with a password together with the password unless this device remembers the unlock, and the 12 words.
+reached. The two ways into the wallet are the passkey, under the conditions given for opening above, and the 12 words.
 
 - **Available in the open wallet.** The words are under *Settings → Export → Export recovery phrase*.
   The user first confirms six safety notices and then the passkey, or the password for a wallet with a password.
