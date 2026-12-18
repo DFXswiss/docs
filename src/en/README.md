@@ -6,3 +6,4 @@
 [Imprint](https://docs.dfx.swiss/en/imprint.html)  
 [FAQ](https://docs.dfx.swiss/en/faq.html)  
 [Open your DFX wallet in another app](https://docs.dfx.swiss/en/wallet-exit.html)  
+[The DFX passkey wallet: keys, security and limits](https://docs.dfx.swiss/en/passkey-wallet.html)  
