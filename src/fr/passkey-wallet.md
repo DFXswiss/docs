@@ -22,7 +22,7 @@ adresse internet, ici `app.dfx.swiss`, y compris les adresses situées en dessou
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | Où se trouvent les clés ?                        | Sur l’appareil de l’utilisateur. Il les calcule à partir de la passkey lors de la connexion ; pour un wallet avec mot de passe, il les déchiffre avec le mot de passe.                              |
 | DFX peut-il accéder aux fonds ?                  | Le serveur wallet de DFX ne possède ni les clés ni des mots de récupération lisibles. Sans eux, il ne peut signer aucun paiement. |
-| Un site de phishing peut-il utiliser la passkey ? | Non. Le navigateur ne la libère que pour `app.dfx.swiss` et les adresses situées en dessous, pas pour une copie du site sur un autre domaine. De plus, le serveur n’accepte une connexion que depuis exactement `https://app.dfx.swiss`.                |
+| Un site de phishing peut-il utiliser la passkey ? | Pas depuis un autre domaine. Le navigateur ne propose la passkey que sur `app.dfx.swiss` et les adresses situées en dessous, que seul DFX peut créer. De plus, le serveur n’accepte une connexion que depuis exactement `https://app.dfx.swiss`.                |
 | Que se passe-t-il si la passkey est perdue ?     | Les 12 mots de récupération ouvrent le wallet dans un autre wallet Bitcoin, à condition que l’utilisateur les ait notés auparavant. |
 | L’utilisateur est-il lié à DFX ?                 | Non. Le wallet suit des standards Bitcoin ouverts et peut aussi être ouvert sans DFX.                                     |
 | Peut-on le vérifier ?                            | Oui. Le code source de l’application, du paquet wallet et du serveur wallet est public.                                   |
@@ -41,7 +41,7 @@ l’historique et, pour un wallet avec mot de passe, les mots chiffrés.
 | Données                     | Appareil de l’utilisateur                                                                                                                                  | Serveur wallet de DFX                                                                    |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Passkey                     | Dans le stockage de passkeys de l’appareil ou dans le gestionnaire de mots de passe                                                                        | Uniquement la partie publique, qui sert à vérifier la connexion                          |
-| 12 mots et clés privées     | En mémoire tant que le wallet est ouvert. Pour le rechargement de la page, en plus une copie doublement chiffrée et limitée dans le temps dans le navigateur, sauf pour un wallet avec mot de passe (voir [Au quotidien](#au-quotidien)) | Absents en clair. Le serveur refuse les réponses de passkey qui contiennent la valeur secrète de la passkey |
+| 12 mots et clés privées     | En mémoire tant que le wallet est ouvert. Pour le rechargement de la page, le navigateur conserve en plus une copie des mots doublement chiffrée et limitée dans le temps, à partir de laquelle les clés sont recalculées ; pas pour un wallet avec mot de passe (voir [Au quotidien](#au-quotidien)) | Absents en clair. Le serveur refuse les réponses de passkey qui contiennent la valeur secrète de la passkey |
 | Adresses et paiements       | L’appareil calcule lui-même ses adresses                                                                                                                   | Connus. Le serveur en a besoin pour afficher le solde et l’historique                    |
 | Dernier état affiché        | Solde et historique pour l’affichage sans internet, à côté de la copie pour le rechargement. Sans clés, sans mots et sans adresses                         | Source de ces données                                                                    |
 
@@ -54,8 +54,10 @@ protège alors le wallet, et le serveur conserve une version chiffrée des mots 
 Une copie d’un site est souvent difficile à reconnaître à l’œil nu. Avec une passkey, c’est donc le navigateur qui
 vérifie l’adresse, et non l’utilisateur. Sur `app.dfx.swiss`, le navigateur propose la passkey après la confirmation
 de l’utilisateur, et le wallet s’ouvre. Sur un site d’un autre domaine, même s’il a le même aspect, le navigateur ne
-propose pas la passkey : sans passkey, pas de clé. Les adresses situées sous `app.dfx.swiss` la recevraient aussi ;
-seul DFX, à qui appartient le domaine, peut les créer. De plus, le serveur n’accepte une connexion que depuis exactement
+propose pas la passkey : sans passkey, pas de clé. Des pages à des adresses situées sous `app.dfx.swiss`
+pourraient aussi l’utiliser ; seul DFX, à qui appartient le domaine, peut les créer. Même dans ce cas, la passkey
+elle-même reste sur l’appareil : le navigateur ne remet qu’une réponse de connexion signée et une valeur dérivée de la
+passkey, à partir de laquelle l’appareil calcule la clé. De plus, le serveur n’accepte une connexion que depuis exactement
 `https://app.dfx.swiss`.
 
 ### Comment le lien avec DFX est mis en œuvre
@@ -93,29 +95,34 @@ wallet avec mot de passe demande en plus le mot de passe.
    réseau Bitcoin.
 
 À l’étape 3, l’appareil vérifie le destinataire, le montant, les frais et si le reste non dépensé, la monnaie, revient
-au propre wallet de l’utilisateur. Un taux personnalisé doit correspondre exactement, un niveau prédéfini est un
-plafond ; le total des frais ne peut le dépasser que d’un petit reste non dépensable et, si des fonds non confirmés sont
-dépensés, des frais de leurs paiements parents. Si quelque chose diffère, il ne signe pas et rien n’est envoyé. L’appareil calcule
+au propre wallet de l’utilisateur. Pour les frais, il vérifie d’abord le taux indiqué par le serveur : un taux
+personnalisé doit correspondre exactement, un niveau prédéfini est un plafond. Il calcule ensuite lui-même le total
+maximal des frais : ce taux multiplié par la taille du paiement qu’il estime, arrondi au satoshi supérieur, plus un
+petit reste non dépensable et, si des fonds non confirmés sont dépensés, les frais de leurs paiements parents. Si quelque chose diffère, il ne signe pas et rien n’est envoyé. L’appareil calcule
 aussi lui-même les adresses de réception et ne les reprend pas du serveur sans vérification. Un paiement envoyé que le
 réseau n’a pas encore confirmé peut dans certains cas être annulé. Là aussi, l’appareil vérifie que l’argent revient
 au propre wallet de l’utilisateur.
+
+Une vente à DFX n’a pas de page de vérification séparée : l’utilisateur confirme sur la page de vente, et
+l’application utilise un niveau de frais prédéfini. En plus des vérifications ci-dessus, l’appareil refuse de signer si
+le taux de frais dépasse le taux rapide actuel indiqué par le serveur ou si les frais dépassent un dixième du montant.
 
 ### Quand le wallet est ouvert et quand il ne l’est pas
 
 | Situation                        | Comportement                                                                                                                                                                                                                              |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ouverture                        | Avec la passkey. Une confirmation sur l’appareil est obligatoire à chaque connexion.                                                                                                                                                      |
-| Paiement avec le wallet ouvert   | L’utilisateur le confirme sur la page de vérification. Il n’y a pas de demande de passkey supplémentaire par paiement.                                                                                                                    |
+| Paiement avec le wallet ouvert   | L’utilisateur le confirme sur la page de vérification, pour une vente à DFX sur la page de vente. Il n’y a pas de demande de passkey supplémentaire par paiement.                                                                                                                    |
 | Verrouillage automatique         | Après 15 minutes sans activité. La passkey est ensuite de nouveau nécessaire. Un paiement en cours peut retarder brièvement le verrouillage.                                                                                              |
 | Durée maximale d’une session     | 12 heures.                                                                                                                                                                                                                                |
-| Recharger ou nouvel onglet       | Dans ces limites, le wallet reste ouvert dans ce navigateur, même dans un nouvel onglet tant qu’aucun autre onglet ne le détient. Pour un wallet sans mot de passe, les 12 mots sont conservés à cet effet dans le navigateur, chiffrés deux fois. Pour les ouvrir, il faut une clé de ce navigateur et une seconde, que le serveur ne remet que pour la session en cours. Un wallet avec mot de passe ne conserve aucun mot dans le navigateur ; il s’ouvre avec le déverrouillage mémorisé sur l’appareil ou demande le mot de passe. |
-| Déconnexion                      | Verrouille le wallet, supprime cette copie et demande au serveur de mettre fin à la session. En cas d’échec, la session peut rester valable sur le serveur jusqu’à son expiration, au plus 12 heures après la connexion. Sur des appareils partagés, il faut toujours se déconnecter.                                                                                                                                |
+| Recharger ou nouvel onglet       | Dans ces limites, le wallet reste ouvert dans ce navigateur, même dans un nouvel onglet tant qu’aucun autre onglet ne le détient, à condition que le serveur confirme la session. Si le serveur n’est pas joignable, l’application n’affiche que le dernier état affiché, en lecture seule ; pour un wallet avec mot de passe, seulement si l’appareil a mémorisé le déverrouillage. Pour un wallet sans mot de passe, les 12 mots sont conservés à cet effet dans le navigateur, chiffrés deux fois. Pour les ouvrir, il faut une clé de ce navigateur et une seconde, que le serveur ne remet que pour la session en cours. Un wallet avec mot de passe ne conserve aucun mot dans le navigateur ; il s’ouvre avec le déverrouillage mémorisé sur l’appareil ou demande le mot de passe. |
+| Déconnexion                      | Verrouille le wallet, rend cette copie inutilisable immédiatement, la supprime ensuite et demande au serveur de mettre fin à la session. En cas d’échec, la session peut rester valable sur le serveur jusqu’à son expiration, au plus 12 heures après la connexion. Sur des appareils partagés, il faut toujours se déconnecter.                                                                                                                                |
 | *Bloquer la clé d’accès*         | Possible dans les paramètres, et définitif. Toutes les sessions se terminent. S’il s’agit de la seule passkey, l’application avertit et demande une confirmation supplémentaire.                                                          |
 
 ## Récupération
 
 Les 12 mots de récupération sont la clé maîtresse. Ils ouvrent le wallet même si la passkey manque ou si DFX n’est pas
-joignable. La passkey et les mots sont les deux accès au wallet.
+joignable. Les deux accès au wallet sont la passkey, pour un wallet avec mot de passe accompagnée du mot de passe sauf si l’appareil a mémorisé le déverrouillage, et les 12 mots.
 
 - **Disponibles dans le wallet ouvert.** Les mots se trouvent sous
   *Paramètres → Exportation → Exporter la phrase de récupération*. L’utilisateur confirme d’abord six avertissements
@@ -137,7 +144,7 @@ joignable. La passkey et les mots sont les deux accès au wallet.
 | DFX n’est pas joignable                               | Les bitcoins se trouvent sur le réseau Bitcoin, pas chez DFX. Avec les mots notés, ils sont disponibles dans un autre wallet.                                                                                    |
 | quelqu’un vole la base de données du serveur wallet   | Elle contient des adresses et des clés publiques, mais aucun mot de récupération lisible et aucune clé privée.                                                                                                    |
 | quelqu’un apprend les 12 mots                         | Cette personne peut disposer de la totalité des fonds, même sans passkey.                                                                                                                                         |
-| la passkey et les mots sont perdus                    | Les fonds sont perdus. DFX ne peut restaurer ni l’une ni les autres. Seule une session encore ouverte permet encore de les envoyer vers un autre wallet.                                                                                                                                              |
+| la passkey et les mots sont perdus                    | Les fonds sont perdus. DFX ne peut restaurer ni l’une ni les autres. Seule une session encore ouverte permet encore de les envoyer vers un autre wallet ; un wallet avec mot de passe peut alors aussi exporter ses mots avec le mot de passe, si le serveur wallet est joignable.                                                                                                                                              |
 
 ### Cas particulier : wallet avec mot de passe
 
@@ -156,7 +163,7 @@ aux clés.
 - **Acheter par virement bancaire.** L’utilisateur vire l’argent aux coordonnées bancaires affichées dans l’application. DFX verse les bitcoins à l’adresse avec
   laquelle le wallet s’est connecté.
 - **Vendre vers un compte bancaire.** Après confirmation, le wallet envoie le montant à DFX, et DFX le verse sur l’IBAN
-  choisi. Les mêmes vérifications s’appliquent que pour tout paiement.
+  choisi. Les mêmes vérifications s’appliquent que pour tout paiement, plus les limites de frais d’une vente décrites ci-dessus.
 - **Connexion au compte DFX.** Pour cela, l’appareil signe uniquement le texte de connexion fixe de DFX pour sa propre
   adresse. Il refuse tout autre texte.
 - **Historique en lecture seule.** Pour afficher les achats et les ventes dans l’historique, le serveur wallet reçoit un
@@ -171,7 +178,7 @@ déroulent dans l’application DFX, pas dans le wallet.
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Envoyer et recevoir      | Bitcoin, avec frais de réseau au choix et saisie en bitcoins ou en monnaie. Les paiements non confirmés peuvent dans certains cas être annulés |
 | Acheter et vendre        | Par banque via DFX, sur les pages propres du wallet                                                                                       |
-| Affichage                | Solde avec sa contre-valeur en monnaie, historique, dernier état chargé aussi hors ligne                                                  |
+| Affichage                | Solde avec sa contre-valeur en monnaie, historique, dernier état chargé aussi hors ligne, en lecture seule                                                  |
 | Justificatifs et export  | Justificatifs de paiement en PDF, historique en CSV pour CoinTracking                                                                     |
 | Indépendance             | Mots de récupération et indications pour ouvrir le wallet en dehors de DFX                                                                |
 | Non disponible           | Autres blockchains, Lightning, import de wallets existants, hardware wallets                                                              |

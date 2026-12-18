@@ -22,7 +22,7 @@ Geräte-PIN. Die Website bekommt den Passkey selbst nie zu sehen. Und er gehört
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Wo liegen die Schlüssel?                    | Auf dem Gerät des Nutzers. Es berechnet sie bei der Anmeldung aus dem Passkey; bei einer Wallet mit Passwort entschlüsselt es sie mit dem Passwort.                                                |
 | Kann DFX auf das Guthaben zugreifen?        | Der Wallet-Server von DFX besitzt weder Schlüssel noch lesbare Wiederherstellungswörter. Ohne sie kann er keine Zahlung unterschreiben. |
-| Kann eine Phishing-Seite den Passkey nutzen? | Nein. Der Browser gibt ihn nur für `app.dfx.swiss` und Adressen darunter frei, nicht für eine nachgebaute Seite unter einer anderen Domain. Zudem nimmt der Server eine Anmeldung nur von genau `https://app.dfx.swiss` an.       |
+| Kann eine Phishing-Seite den Passkey nutzen? | Nicht von einer anderen Domain aus. Der Browser bietet den Passkey nur auf `app.dfx.swiss` und Adressen darunter an, und diese kann nur DFX einrichten. Zudem nimmt der Server eine Anmeldung nur von genau `https://app.dfx.swiss` an.       |
 | Was ist, wenn der Passkey verloren geht?    | Mit den 12 Wiederherstellungswörtern lässt sich die Wallet in einer anderen Bitcoin-Wallet öffnen, sofern der Nutzer sie vorher notiert hat. |
 | Ist der Nutzer an DFX gebunden?             | Nein. Die Wallet folgt offenen Bitcoin-Standards und lässt sich auch ohne DFX öffnen.                                         |
 | Lässt sich das nachprüfen?                  | Ja. Der Quellcode der App, des Wallet-Pakets und des Wallet-Servers ist öffentlich.                                           |
@@ -41,7 +41,7 @@ den Lesezugriff für den Verlauf und bei einer Wallet mit Passwort die verschlü
 | Daten                          | Gerät des Nutzers                                                                                                                              | Wallet-Server von DFX                                                                  |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Passkey                        | Im Passkey-Speicher des Geräts oder im Passwortmanager                                                                                         | Nur der öffentliche Teil, mit dem sich die Anmeldung prüfen lässt                      |
-| 12 Wörter und private Schlüssel | Im Arbeitsspeicher, solange die Wallet offen ist. Für das Neuladen der Seite zusätzlich eine doppelt verschlüsselte, befristete Kopie im Browser, ausser bei einer Wallet mit Passwort (siehe [Im Alltag](#im-alltag)) | Nicht in lesbarer Form vorhanden. Passkey-Antworten, die den geheimen Wert des Passkeys enthalten, lehnt der Server ab |
+| 12 Wörter und private Schlüssel | Im Arbeitsspeicher, solange die Wallet offen ist. Für das Neuladen der Seite hält der Browser zusätzlich eine doppelt verschlüsselte, befristete Kopie der Wörter, aus der die Schlüssel neu berechnet werden; nicht bei einer Wallet mit Passwort (siehe [Im Alltag](#im-alltag)) | Nicht in lesbarer Form vorhanden. Passkey-Antworten, die den geheimen Wert des Passkeys enthalten, lehnt der Server ab |
 | Adressen und Zahlungen         | Das Gerät berechnet seine Adressen selbst                                                                                                      | Bekannt. Der Server braucht sie, um Guthaben und Verlauf anzuzeigen                    |
 | Letzter angezeigter Stand      | Guthaben und Verlauf für die Anzeige ohne Internet, neben der Kopie für das Neuladen. Ohne Schlüssel, Wörter und Adressen                      | Quelle dieser Daten                                                                    |
 
@@ -54,8 +54,10 @@ die Wallet, und auf dem Server liegt eine verschlüsselte Fassung der Wörter (s
 Eine nachgebaute Seite ist mit blossem Auge oft schwer zu erkennen. Beim Passkey prüft deshalb der Browser die Adresse,
 nicht der Nutzer. Auf `app.dfx.swiss` bietet der Browser den Passkey nach der Bestätigung des Nutzers an, und die
 Wallet öffnet sich. Auf einer Seite unter einer anderen Domain, auch wenn sie gleich aussieht, bietet der Browser den
-Passkey nicht an: Ohne Passkey gibt es keinen Schlüssel. Adressen unterhalb von `app.dfx.swiss` bekämen den Passkey
-ebenfalls; einrichten kann sie nur DFX, der die Domain gehört. Der Server nimmt eine Anmeldung zudem nur von genau
+Passkey nicht an: Ohne Passkey gibt es keinen Schlüssel. Seiten unter Adressen unterhalb von `app.dfx.swiss`
+könnten ihn ebenfalls nutzen; einrichten kann sie nur DFX, der die Domain gehört. Auch dann bleibt der Passkey selbst
+auf dem Gerät: Der Browser gibt nur eine unterschriebene Anmeldeantwort und einen aus dem Passkey abgeleiteten Wert
+heraus, aus dem das Gerät den Schlüssel berechnet. Der Server nimmt eine Anmeldung zudem nur von genau
 `https://app.dfx.swiss` an.
 
 ### Wie die Bindung an DFX umgesetzt ist
@@ -94,29 +96,34 @@ Wallet mit Passwort braucht zusätzlich das Passwort.
    Bitcoin-Netzwerk weiter.
 
 In Schritt 3 prüft das Gerät Empfänger, Betrag, Gebühr und ob der nicht ausgegebene Rest, das Wechselgeld, an die
-eigene Wallet zurückgeht. Ein eigener Gebührensatz muss genau stimmen, eine vorgegebene Stufe ist eine Obergrenze; die
-Gesamtgebühr darf darüber nur um einen kleinen, nicht ausgebbaren Rest liegen und, wenn unbestätigtes Guthaben
-ausgegeben wird, um die Gebühr für dessen Vorgängerzahlungen. Weicht etwas ab, unterschreibt es nicht, und es wird nichts gesendet. Auch die
+eigene Wallet zurückgeht. Bei der Gebühr prüft es zuerst den Satz, den der Server angibt: Ein eigener Satz muss genau
+stimmen, eine vorgegebene Stufe ist eine Obergrenze. Danach berechnet es die höchste zulässige Gesamtgebühr selbst:
+diesen Satz mal die selbst geschätzte Grösse der Zahlung, auf ganze Satoshi aufgerundet, dazu ein kleiner, nicht
+ausgebbarer Rest und, wenn unbestätigtes Guthaben ausgegeben wird, die Gebühr für dessen Vorgängerzahlungen. Weicht etwas ab, unterschreibt es nicht, und es wird nichts gesendet. Auch die
 Empfangsadressen berechnet das Gerät selbst und übernimmt sie nicht ungeprüft vom Server. Eine gesendete Zahlung, die
 das Netzwerk noch nicht bestätigt hat, lässt sich unter Umständen stornieren. Auch dabei prüft das Gerät, dass das Geld
 an die eigene Wallet zurückgeht.
+
+Ein Verkauf an DFX hat keine eigene Prüfseite: Der Nutzer bestätigt auf der Verkaufsseite, und die App nimmt eine
+vorgegebene Gebührenstufe. Zusätzlich zu den Prüfungen oben unterschreibt das Gerät nicht, wenn der Gebührensatz über
+dem aktuellen schnellen Satz des Servers liegt oder die Gebühr mehr als ein Zehntel des Betrags ausmacht.
 
 ### Wann die Wallet offen ist und wann nicht
 
 | Situation                  | Verhalten                                                                                                                                                                                                                |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Öffnen                     | Mit dem Passkey. Eine Bestätigung am Gerät ist bei jeder Anmeldung Pflicht.                                                                                                                                              |
-| Zahlung bei offener Wallet | Der Nutzer bestätigt sie auf der Prüfseite. Eine weitere Passkey-Abfrage je Zahlung gibt es nicht.                                                                                                                       |
+| Zahlung bei offener Wallet | Der Nutzer bestätigt sie auf der Prüfseite, bei einem Verkauf an DFX auf der Verkaufsseite. Eine weitere Passkey-Abfrage je Zahlung gibt es nicht.                                                                                                                       |
 | Automatische Sperre        | Nach 15 Minuten ohne Aktivität. Danach ist wieder der Passkey nötig. Eine gerade laufende Zahlung kann die Sperre kurz aufschieben.                                                                                      |
 | Höchstdauer einer Sitzung  | 12 Stunden.                                                                                                                                                                                                              |
-| Neu laden oder neuer Tab   | Innerhalb dieser Zeiten bleibt die Wallet in diesem Browser offen, auch in einem neuen Tab, solange kein anderer Tab sie hält. Bei einer Wallet ohne Passwort liegen dafür die 12 Wörter doppelt verschlüsselt im Browser. Zum Öffnen braucht es einen Schlüssel dieses Browsers und einen zweiten, den der Server nur für die laufende Sitzung herausgibt. Eine Wallet mit Passwort legt keine Wörter im Browser ab; sie öffnet sich mit der auf dem Gerät gemerkten Entsperrung oder fragt nach dem Passwort. |
-| Abmelden                   | Sperrt die Wallet, löscht diese Kopie und bittet den Server, die Sitzung zu beenden. Schlägt das fehl, kann die Sitzung auf dem Server bis zu ihrem Ablauf gültig bleiben, höchstens 12 Stunden nach der Anmeldung. Auf gemeinsam genutzten Geräten sollte man sich immer abmelden.                                                                                                              |
+| Neu laden oder neuer Tab   | Innerhalb dieser Zeiten bleibt die Wallet in diesem Browser offen, auch in einem neuen Tab, solange kein anderer Tab sie hält, sofern der Server die Sitzung bestätigt. Ist der Server nicht erreichbar, zeigt die App nur den zuletzt angezeigten Stand zum Lesen an, bei einer Wallet mit Passwort nur, wenn das Gerät die Entsperrung gemerkt hat. Bei einer Wallet ohne Passwort liegen dafür die 12 Wörter doppelt verschlüsselt im Browser. Zum Öffnen braucht es einen Schlüssel dieses Browsers und einen zweiten, den der Server nur für die laufende Sitzung herausgibt. Eine Wallet mit Passwort legt keine Wörter im Browser ab; sie öffnet sich mit der auf dem Gerät gemerkten Entsperrung oder fragt nach dem Passwort. |
+| Abmelden                   | Sperrt die Wallet, macht diese Kopie sofort unbrauchbar, löscht sie danach und bittet den Server, die Sitzung zu beenden. Schlägt das fehl, kann die Sitzung auf dem Server bis zu ihrem Ablauf gültig bleiben, höchstens 12 Stunden nach der Anmeldung. Auf gemeinsam genutzten Geräten sollte man sich immer abmelden.                                                                                                              |
 | Passkey sperren            | In den Einstellungen möglich und endgültig. Alle Sitzungen enden. Ist es der einzige Passkey, warnt die App und verlangt eine zusätzliche Bestätigung.                                                                    |
 
 ## Wiederherstellung
 
 Die 12 Wiederherstellungswörter sind der Generalschlüssel. Mit ihnen lässt sich die Wallet auch dann öffnen, wenn der
-Passkey fehlt oder DFX nicht erreichbar ist. Passkey und Wörter sind die beiden Wege in die Wallet.
+Passkey fehlt oder DFX nicht erreichbar ist. Die beiden Wege in die Wallet sind der Passkey, bei einer Wallet mit Passwort zusammen mit dem Passwort, sofern das Gerät die Entsperrung nicht gemerkt hat, und die 12 Wörter.
 
 - **In der geöffneten Wallet abrufbar.** Die Wörter stehen unter
   *Einstellungen → Export → Wiederherstellungsphrase exportieren*. Vorher bestätigt der Nutzer sechs
@@ -138,7 +145,7 @@ Passkey fehlt oder DFX nicht erreichbar ist. Passkey und Wörter sind die beiden
 | DFX nicht erreichbar ist                          | Die Bitcoin liegen im Bitcoin-Netzwerk, nicht bei DFX. Mit den notierten Wörtern sind sie in einer anderen Wallet verfügbar.                                                                       |
 | jemand die Datenbank des Wallet-Servers stiehlt   | Darin stehen Adressen und öffentliche Schlüssel, aber keine lesbaren Wiederherstellungswörter und keine privaten Schlüssel.                                                                        |
 | jemand die 12 Wörter erfährt                      | Er kann über das gesamte Guthaben verfügen, auch ohne Passkey.                                                                                                                                     |
-| Passkey und Wörter verloren sind                  | Das Guthaben ist verloren. DFX kann weder das eine noch das andere wiederherstellen. Nur solange noch eine Sitzung offen ist, lässt es sich noch an eine andere Wallet senden.                                                                                                               |
+| Passkey und Wörter verloren sind                  | Das Guthaben ist verloren. DFX kann weder das eine noch das andere wiederherstellen. Nur solange noch eine Sitzung offen ist, lässt es sich noch an eine andere Wallet senden; eine Wallet mit Passwort kann dann zudem ihre Wörter mit dem Passwort exportieren, wenn der Wallet-Server erreichbar ist.                                                                                                               |
 
 ### Sonderfall: Wallet mit Passwort
 
@@ -156,7 +163,7 @@ sie dabei nicht ab.
 - **Kaufen per Banküberweisung.** Der Nutzer überweist an die Bankverbindung, die die App anzeigt. DFX zahlt die Bitcoin an die Adresse aus, mit der sich
   die Wallet angemeldet hat.
 - **Verkaufen auf das Bankkonto.** Nach der Bestätigung sendet die Wallet den Betrag an DFX, und DFX zahlt auf die
-  gewählte IBAN aus. Dabei gelten dieselben Prüfungen wie bei jeder Zahlung.
+  gewählte IBAN aus. Dabei gelten dieselben Prüfungen wie bei jeder Zahlung, dazu die oben beschriebenen Gebührengrenzen für einen Verkauf.
 - **Anmeldung beim DFX-Konto.** Das Gerät unterschreibt dafür ausschliesslich den festen DFX-Anmeldetext für die
   eigene Adresse. Jeden anderen Text lehnt es ab.
 - **Verlauf nur zum Lesen.** Um Käufe und Verkäufe im Verlauf anzuzeigen, erhält der Wallet-Server einen reinen
@@ -171,7 +178,7 @@ DFX-App, nicht in der Wallet.
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Senden und Empfangen  | Bitcoin, mit wählbarer Netzwerkgebühr und Eingabe in Bitcoin oder Währung. Unbestätigte Zahlungen lassen sich unter Umständen stornieren |
 | Kaufen und Verkaufen  | Per Bank über DFX, auf eigenen Seiten der Wallet                                                                                     |
-| Anzeige               | Guthaben mit Gegenwert in Währung, Verlauf, zuletzt geladener Stand auch offline                                                     |
+| Anzeige               | Guthaben mit Gegenwert in Währung, Verlauf, zuletzt geladener Stand auch offline, nur zum Lesen                                                     |
 | Belege und Export     | Zahlungsbelege als PDF, Verlauf als CSV für CoinTracking                                                                             |
 | Unabhängigkeit        | Wiederherstellungswörter und Angaben zum Öffnen ausserhalb von DFX                                                                   |
 | Nicht verfügbar       | Andere Blockchains, Lightning, Import bestehender Wallets, Hardware-Wallets                                                          |
