@@ -52,12 +52,11 @@ personale protegge il wallet, e il server conserva una versione cifrata delle pa
 ## Protezione dal phishing
 
 Una copia di un sito è spesso difficile da riconoscere a occhio nudo. Con una passkey è quindi il browser a controllare
-l’indirizzo, non l’utente. Su `app.dfx.swiss` il browser offre la passkey dopo la conferma dell’utente, e il wallet si
-apre. Su un sito di un altro dominio, anche se ha lo stesso aspetto, il browser non offre la passkey: senza passkey
+l’indirizzo, non l’utente. Su `app.dfx.swiss` il browser offre la passkey dopo la conferma dell’utente, e l’accesso
+prosegue. Su un sito di un altro dominio, anche se ha lo stesso aspetto, il browser non offre la passkey: senza passkey
 non c’è alcuna chiave. Anche pagine a indirizzi sotto `app.dfx.swiss` potrebbero usarla;
 solo DFX, a cui appartiene il dominio, può crearli. Anche in questo caso la passkey stessa resta sul dispositivo: il
-browser consegna solo una risposta di accesso firmata e un valore derivato dalla passkey, da cui il dispositivo calcola
-la chiave. Inoltre il server accetta un accesso solo esattamente da `https://app.dfx.swiss`.
+browser consegna solo valori derivati da essa. Inoltre il server accetta un accesso solo esattamente da `https://app.dfx.swiss`.
 
 ### Come è realizzato il legame con DFX
 
@@ -93,28 +92,27 @@ con password richiede anche la password.
 4. **Firmare (dispositivo):** solo ora il dispositivo firma. Il server inoltra il pagamento finito alla rete Bitcoin.
 
 Nel passo 3 il dispositivo verifica destinatario, importo, commissione e se l’importo non speso, il resto, torna al
-wallet dell’utente. Per la commissione verifica prima il tasso indicato dal server: un tasso personalizzato deve
-corrispondere esattamente, un livello predefinito è un limite massimo. Poi calcola da sé la commissione totale massima:
-questo tasso per la dimensione del pagamento che stima, arrotondata per eccesso al satoshi intero, più un piccolo resto
-non spendibile e, se si spendono fondi non confermati, la commissione dei loro pagamenti precedenti. Se qualcosa non corrisponde, non firma e non viene inviato nulla. Anche gli
+wallet dell’utente. Per la commissione verifica che il tasso corrisponda a quello scelto e che la commissione totale
+resti entro un limite che calcola da sé a partire da questo tasso e dalla dimensione del pagamento, compresi i pagamenti
+precedenti non confermati, più un piccolo resto non spendibile se presente. Se qualcosa non corrisponde, non firma e non viene inviato nulla. Anche gli
 indirizzi di ricezione il dispositivo li calcola da sé e non li accetta dal server senza verifica. Un pagamento inviato
 che la rete non ha ancora confermato può in alcuni casi essere annullato. Anche in questo caso il dispositivo verifica
 che il denaro torni al wallet dell’utente.
 
 Una vendita a DFX non ha una pagina di verifica separata: l’utente conferma sulla pagina di vendita, e l’app usa un
-livello di commissione predefinito. Oltre ai controlli sopra, il dispositivo non firma se il tasso di commissione supera
-il tasso veloce attuale indicato dal server o se la commissione supera un decimo dell’importo.
+livello di commissione predefinito. Oltre ai controlli sopra, il dispositivo non firma se la commissione supera
+un limite calcolato dal tasso veloce attuale del server o un decimo dell’importo.
 
 ### Quando il wallet è aperto e quando no
 
 | Situazione                       | Comportamento                                                                                                                                                                                                          |
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Apertura                         | Con la passkey. Una conferma sul dispositivo è obbligatoria a ogni accesso.                                                                                                                                            |
+| Apertura                         | Con la passkey, e per un wallet con password anche con la password, a meno che il dispositivo non abbia memorizzato lo sblocco. Una conferma sul dispositivo è obbligatoria a ogni accesso.                                                                                                                                            |
 | Pagamento con il wallet aperto   | L’utente lo conferma sulla pagina di verifica, per una vendita a DFX sulla pagina di vendita. Non c’è un’ulteriore richiesta della passkey per ogni pagamento.                                                                                                       |
-| Blocco automatico                | Dopo 15 minuti senza attività. Poi serve di nuovo la passkey. Un pagamento in corso può ritardare brevemente il blocco.                                                                                                |
+| Blocco automatico                | Dopo 15 minuti senza attività. Poi serve di nuovo un accesso. Un pagamento in corso può ritardare brevemente il blocco.                                                                                                |
 | Durata massima di una sessione   | 12 ore.                                                                                                                                                                                                                |
-| Ricaricare o nuova scheda        | Entro questi limiti il wallet resta aperto in questo browser, anche in una nuova scheda finché nessun’altra scheda lo tiene, a condizione che il server confermi la sessione. Se il server non è raggiungibile, l’app mostra solo l’ultimo stato mostrato, in sola lettura; per un wallet con password, solo se il dispositivo ha memorizzato lo sblocco. Per un wallet senza password le 12 parole sono conservate a questo scopo nel browser, cifrate due volte. Per aprirle servono una chiave di questo browser e una seconda, che il server rilascia solo per la sessione in corso. Un wallet con password non conserva parole nel browser; si apre con lo sblocco memorizzato sul dispositivo o chiede la password. |
-| Disconnessione                   | Blocca il wallet, rende subito inutilizzabile questa copia, poi la cancella e chiede al server di terminare la sessione. Se non riesce, la sessione sul server può restare valida fino alla scadenza, al massimo 12 ore dopo l’accesso. Sui dispositivi condivisi bisognerebbe sempre disconnettersi.                                                                                                             |
+| Ricaricare o nuova scheda        | Entro questi limiti il wallet resta aperto in questo browser, anche in una nuova scheda finché nessun’altra scheda lo tiene, a condizione che il server confermi la sessione. Se il server non è raggiungibile, l’app mostra al massimo l’ultimo stato mostrato, in sola lettura, se sul dispositivo ce n’è una copia corrispondente; per un wallet con password, solo se il dispositivo ha memorizzato lo sblocco. Per un wallet senza password le 12 parole sono conservate a questo scopo nel browser, cifrate due volte. Per aprirle servono una chiave di questo browser e una seconda, che il server rilascia solo per la sessione in corso. Un wallet con password non conserva parole nel browser; si apre con lo sblocco memorizzato sul dispositivo o chiede la password. |
+| Disconnessione                   | Blocca il wallet e impedisce che questa copia lo riapra con un normale ricaricamento. Poi l’app tenta di cancellare la copia e di terminare la sessione sul server. Se la disconnessione sul server non riesce, la sessione sul server può restare valida fino alla scadenza, al massimo 12 ore dopo l’accesso. Sui dispositivi condivisi bisognerebbe sempre disconnettersi.                                                                                                             |
 | *Bloccare passkey*               | Possibile nelle impostazioni, ed è definitivo. Tutte le sessioni terminano. Se è l’unica passkey, l’app avverte e chiede una conferma aggiuntiva.                                                                     |
 
 ## Ripristino

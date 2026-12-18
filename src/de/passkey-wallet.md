@@ -53,11 +53,10 @@ die Wallet, und auf dem Server liegt eine verschlüsselte Fassung der Wörter (s
 
 Eine nachgebaute Seite ist mit blossem Auge oft schwer zu erkennen. Beim Passkey prüft deshalb der Browser die Adresse,
 nicht der Nutzer. Auf `app.dfx.swiss` bietet der Browser den Passkey nach der Bestätigung des Nutzers an, und die
-Wallet öffnet sich. Auf einer Seite unter einer anderen Domain, auch wenn sie gleich aussieht, bietet der Browser den
+Anmeldung geht weiter. Auf einer Seite unter einer anderen Domain, auch wenn sie gleich aussieht, bietet der Browser den
 Passkey nicht an: Ohne Passkey gibt es keinen Schlüssel. Seiten unter Adressen unterhalb von `app.dfx.swiss`
 könnten ihn ebenfalls nutzen; einrichten kann sie nur DFX, der die Domain gehört. Auch dann bleibt der Passkey selbst
-auf dem Gerät: Der Browser gibt nur eine unterschriebene Anmeldeantwort und einen aus dem Passkey abgeleiteten Wert
-heraus, aus dem das Gerät den Schlüssel berechnet. Der Server nimmt eine Anmeldung zudem nur von genau
+auf dem Gerät: Der Browser gibt nur daraus abgeleitete Werte heraus. Der Server nimmt eine Anmeldung zudem nur von genau
 `https://app.dfx.swiss` an.
 
 ### Wie die Bindung an DFX umgesetzt ist
@@ -96,28 +95,27 @@ Wallet mit Passwort braucht zusätzlich das Passwort.
    Bitcoin-Netzwerk weiter.
 
 In Schritt 3 prüft das Gerät Empfänger, Betrag, Gebühr und ob der nicht ausgegebene Rest, das Wechselgeld, an die
-eigene Wallet zurückgeht. Bei der Gebühr prüft es zuerst den Satz, den der Server angibt: Ein eigener Satz muss genau
-stimmen, eine vorgegebene Stufe ist eine Obergrenze. Danach berechnet es die höchste zulässige Gesamtgebühr selbst:
-diesen Satz mal die selbst geschätzte Grösse der Zahlung, auf ganze Satoshi aufgerundet, dazu ein kleiner, nicht
-ausgebbarer Rest und, wenn unbestätigtes Guthaben ausgegeben wird, die Gebühr für dessen Vorgängerzahlungen. Weicht etwas ab, unterschreibt es nicht, und es wird nichts gesendet. Auch die
+eigene Wallet zurückgeht. Bei der Gebühr prüft es, dass der Satz zum gewählten passt und die Gesamtgebühr eine Grenze
+nicht überschreitet, die es selbst aus diesem Satz und der Grösse der Zahlung berechnet, einschliesslich unbestätigter
+Vorgängerzahlungen und eines kleinen, nicht ausgebbaren Rests, wo einer anfällt. Weicht etwas ab, unterschreibt es nicht, und es wird nichts gesendet. Auch die
 Empfangsadressen berechnet das Gerät selbst und übernimmt sie nicht ungeprüft vom Server. Eine gesendete Zahlung, die
 das Netzwerk noch nicht bestätigt hat, lässt sich unter Umständen stornieren. Auch dabei prüft das Gerät, dass das Geld
 an die eigene Wallet zurückgeht.
 
 Ein Verkauf an DFX hat keine eigene Prüfseite: Der Nutzer bestätigt auf der Verkaufsseite, und die App nimmt eine
-vorgegebene Gebührenstufe. Zusätzlich zu den Prüfungen oben unterschreibt das Gerät nicht, wenn der Gebührensatz über
-dem aktuellen schnellen Satz des Servers liegt oder die Gebühr mehr als ein Zehntel des Betrags ausmacht.
+vorgegebene Gebührenstufe. Zusätzlich zu den Prüfungen oben unterschreibt das Gerät nicht, wenn die Gebühr eine aus dem
+aktuellen schnellen Satz des Servers berechnete Grenze überschreitet oder mehr als ein Zehntel des Betrags ausmacht.
 
 ### Wann die Wallet offen ist und wann nicht
 
 | Situation                  | Verhalten                                                                                                                                                                                                                |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Öffnen                     | Mit dem Passkey. Eine Bestätigung am Gerät ist bei jeder Anmeldung Pflicht.                                                                                                                                              |
+| Öffnen                     | Mit dem Passkey, bei einer Wallet mit Passwort zudem mit dem Passwort, sofern das Gerät die Entsperrung nicht gemerkt hat. Eine Bestätigung am Gerät ist bei jeder Anmeldung Pflicht.                                                                                                                                              |
 | Zahlung bei offener Wallet | Der Nutzer bestätigt sie auf der Prüfseite, bei einem Verkauf an DFX auf der Verkaufsseite. Eine weitere Passkey-Abfrage je Zahlung gibt es nicht.                                                                                                                       |
-| Automatische Sperre        | Nach 15 Minuten ohne Aktivität. Danach ist wieder der Passkey nötig. Eine gerade laufende Zahlung kann die Sperre kurz aufschieben.                                                                                      |
+| Automatische Sperre        | Nach 15 Minuten ohne Aktivität. Danach ist wieder eine Anmeldung nötig. Eine gerade laufende Zahlung kann die Sperre kurz aufschieben.                                                                                      |
 | Höchstdauer einer Sitzung  | 12 Stunden.                                                                                                                                                                                                              |
-| Neu laden oder neuer Tab   | Innerhalb dieser Zeiten bleibt die Wallet in diesem Browser offen, auch in einem neuen Tab, solange kein anderer Tab sie hält, sofern der Server die Sitzung bestätigt. Ist der Server nicht erreichbar, zeigt die App nur den zuletzt angezeigten Stand zum Lesen an, bei einer Wallet mit Passwort nur, wenn das Gerät die Entsperrung gemerkt hat. Bei einer Wallet ohne Passwort liegen dafür die 12 Wörter doppelt verschlüsselt im Browser. Zum Öffnen braucht es einen Schlüssel dieses Browsers und einen zweiten, den der Server nur für die laufende Sitzung herausgibt. Eine Wallet mit Passwort legt keine Wörter im Browser ab; sie öffnet sich mit der auf dem Gerät gemerkten Entsperrung oder fragt nach dem Passwort. |
-| Abmelden                   | Sperrt die Wallet, macht diese Kopie sofort unbrauchbar, löscht sie danach und bittet den Server, die Sitzung zu beenden. Schlägt das fehl, kann die Sitzung auf dem Server bis zu ihrem Ablauf gültig bleiben, höchstens 12 Stunden nach der Anmeldung. Auf gemeinsam genutzten Geräten sollte man sich immer abmelden.                                                                                                              |
+| Neu laden oder neuer Tab   | Innerhalb dieser Zeiten bleibt die Wallet in diesem Browser offen, auch in einem neuen Tab, solange kein anderer Tab sie hält, sofern der Server die Sitzung bestätigt. Ist der Server nicht erreichbar, zeigt die App höchstens den zuletzt angezeigten Stand zum Lesen an, sofern eine passende Kopie davon auf dem Gerät liegt; bei einer Wallet mit Passwort nur, wenn das Gerät die Entsperrung gemerkt hat. Bei einer Wallet ohne Passwort liegen dafür die 12 Wörter doppelt verschlüsselt im Browser. Zum Öffnen braucht es einen Schlüssel dieses Browsers und einen zweiten, den der Server nur für die laufende Sitzung herausgibt. Eine Wallet mit Passwort legt keine Wörter im Browser ab; sie öffnet sich mit der auf dem Gerät gemerkten Entsperrung oder fragt nach dem Passwort. |
+| Abmelden                   | Sperrt die Wallet und verhindert, dass diese Kopie sie beim normalen Neuladen wieder öffnet. Danach versucht die App, die Kopie zu löschen und die Sitzung auf dem Server zu beenden. Schlägt das Abmelden beim Server fehl, kann die Sitzung auf dem Server bis zu ihrem Ablauf gültig bleiben, höchstens 12 Stunden nach der Anmeldung. Auf gemeinsam genutzten Geräten sollte man sich immer abmelden.                                                                                                              |
 | Passkey sperren            | In den Einstellungen möglich und endgültig. Alle Sitzungen enden. Ist es der einzige Passkey, warnt die App und verlangt eine zusätzliche Bestätigung.                                                                    |
 
 ## Wiederherstellung

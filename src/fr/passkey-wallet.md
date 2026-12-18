@@ -53,11 +53,10 @@ protège alors le wallet, et le serveur conserve une version chiffrée des mots 
 
 Une copie d’un site est souvent difficile à reconnaître à l’œil nu. Avec une passkey, c’est donc le navigateur qui
 vérifie l’adresse, et non l’utilisateur. Sur `app.dfx.swiss`, le navigateur propose la passkey après la confirmation
-de l’utilisateur, et le wallet s’ouvre. Sur un site d’un autre domaine, même s’il a le même aspect, le navigateur ne
+de l’utilisateur, et la connexion se poursuit. Sur un site d’un autre domaine, même s’il a le même aspect, le navigateur ne
 propose pas la passkey : sans passkey, pas de clé. Des pages à des adresses situées sous `app.dfx.swiss`
 pourraient aussi l’utiliser ; seul DFX, à qui appartient le domaine, peut les créer. Même dans ce cas, la passkey
-elle-même reste sur l’appareil : le navigateur ne remet qu’une réponse de connexion signée et une valeur dérivée de la
-passkey, à partir de laquelle l’appareil calcule la clé. De plus, le serveur n’accepte une connexion que depuis exactement
+elle-même reste sur l’appareil : le navigateur ne remet que des valeurs dérivées d’elle. De plus, le serveur n’accepte une connexion que depuis exactement
 `https://app.dfx.swiss`.
 
 ### Comment le lien avec DFX est mis en œuvre
@@ -95,28 +94,27 @@ wallet avec mot de passe demande en plus le mot de passe.
    réseau Bitcoin.
 
 À l’étape 3, l’appareil vérifie le destinataire, le montant, les frais et si le reste non dépensé, la monnaie, revient
-au propre wallet de l’utilisateur. Pour les frais, il vérifie d’abord le taux indiqué par le serveur : un taux
-personnalisé doit correspondre exactement, un niveau prédéfini est un plafond. Il calcule ensuite lui-même le total
-maximal des frais : ce taux multiplié par la taille du paiement qu’il estime, arrondi au satoshi supérieur, plus un
-petit reste non dépensable et, si des fonds non confirmés sont dépensés, les frais de leurs paiements parents. Si quelque chose diffère, il ne signe pas et rien n’est envoyé. L’appareil calcule
+au propre wallet de l’utilisateur. Pour les frais, il vérifie que le taux correspond à celui choisi et que le total des
+frais reste dans une limite qu’il calcule lui-même à partir de ce taux et de la taille du paiement, paiements parents non
+confirmés compris, plus un petit reste non dépensable le cas échéant. Si quelque chose diffère, il ne signe pas et rien n’est envoyé. L’appareil calcule
 aussi lui-même les adresses de réception et ne les reprend pas du serveur sans vérification. Un paiement envoyé que le
 réseau n’a pas encore confirmé peut dans certains cas être annulé. Là aussi, l’appareil vérifie que l’argent revient
 au propre wallet de l’utilisateur.
 
 Une vente à DFX n’a pas de page de vérification séparée : l’utilisateur confirme sur la page de vente, et
 l’application utilise un niveau de frais prédéfini. En plus des vérifications ci-dessus, l’appareil refuse de signer si
-le taux de frais dépasse le taux rapide actuel indiqué par le serveur ou si les frais dépassent un dixième du montant.
+les frais dépassent une limite calculée à partir du taux rapide actuel du serveur ou un dixième du montant.
 
 ### Quand le wallet est ouvert et quand il ne l’est pas
 
 | Situation                        | Comportement                                                                                                                                                                                                                              |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ouverture                        | Avec la passkey. Une confirmation sur l’appareil est obligatoire à chaque connexion.                                                                                                                                                      |
+| Ouverture                        | Avec la passkey, et pour un wallet avec mot de passe aussi avec le mot de passe, sauf si l’appareil a mémorisé le déverrouillage. Une confirmation sur l’appareil est obligatoire à chaque connexion.                                                                                                                                                      |
 | Paiement avec le wallet ouvert   | L’utilisateur le confirme sur la page de vérification, pour une vente à DFX sur la page de vente. Il n’y a pas de demande de passkey supplémentaire par paiement.                                                                                                                    |
-| Verrouillage automatique         | Après 15 minutes sans activité. La passkey est ensuite de nouveau nécessaire. Un paiement en cours peut retarder brièvement le verrouillage.                                                                                              |
+| Verrouillage automatique         | Après 15 minutes sans activité. Une nouvelle connexion est ensuite nécessaire. Un paiement en cours peut retarder brièvement le verrouillage.                                                                                              |
 | Durée maximale d’une session     | 12 heures.                                                                                                                                                                                                                                |
-| Recharger ou nouvel onglet       | Dans ces limites, le wallet reste ouvert dans ce navigateur, même dans un nouvel onglet tant qu’aucun autre onglet ne le détient, à condition que le serveur confirme la session. Si le serveur n’est pas joignable, l’application n’affiche que le dernier état affiché, en lecture seule ; pour un wallet avec mot de passe, seulement si l’appareil a mémorisé le déverrouillage. Pour un wallet sans mot de passe, les 12 mots sont conservés à cet effet dans le navigateur, chiffrés deux fois. Pour les ouvrir, il faut une clé de ce navigateur et une seconde, que le serveur ne remet que pour la session en cours. Un wallet avec mot de passe ne conserve aucun mot dans le navigateur ; il s’ouvre avec le déverrouillage mémorisé sur l’appareil ou demande le mot de passe. |
-| Déconnexion                      | Verrouille le wallet, rend cette copie inutilisable immédiatement, la supprime ensuite et demande au serveur de mettre fin à la session. En cas d’échec, la session peut rester valable sur le serveur jusqu’à son expiration, au plus 12 heures après la connexion. Sur des appareils partagés, il faut toujours se déconnecter.                                                                                                                                |
+| Recharger ou nouvel onglet       | Dans ces limites, le wallet reste ouvert dans ce navigateur, même dans un nouvel onglet tant qu’aucun autre onglet ne le détient, à condition que le serveur confirme la session. Si le serveur n’est pas joignable, l’application affiche au plus le dernier état affiché, en lecture seule, si une copie correspondante se trouve sur l’appareil ; pour un wallet avec mot de passe, seulement si l’appareil a mémorisé le déverrouillage. Pour un wallet sans mot de passe, les 12 mots sont conservés à cet effet dans le navigateur, chiffrés deux fois. Pour les ouvrir, il faut une clé de ce navigateur et une seconde, que le serveur ne remet que pour la session en cours. Un wallet avec mot de passe ne conserve aucun mot dans le navigateur ; il s’ouvre avec le déverrouillage mémorisé sur l’appareil ou demande le mot de passe. |
+| Déconnexion                      | Verrouille le wallet et empêche cette copie de le rouvrir lors d’un rechargement normal. L’application tente ensuite de supprimer la copie et de mettre fin à la session sur le serveur. Si la déconnexion sur le serveur échoue, la session peut rester valable sur le serveur jusqu’à son expiration, au plus 12 heures après la connexion. Sur des appareils partagés, il faut toujours se déconnecter.                                                                                                                                |
 | *Bloquer la clé d’accès*         | Possible dans les paramètres, et définitif. Toutes les sessions se terminent. S’il s’agit de la seule passkey, l’application avertit et demande une confirmation supplémentaire.                                                          |
 
 ## Récupération

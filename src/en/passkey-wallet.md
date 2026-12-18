@@ -52,12 +52,11 @@ wallet, and the server stores an encrypted version of the words (see
 ## Phishing protection
 
 A copied page is often hard to spot with the naked eye. With a passkey, it is therefore the browser that checks the
-address, not the user. On `app.dfx.swiss`, the browser offers the passkey after the user confirms, and the wallet
-opens. On a page at another domain, even one that looks the same, the browser does not offer the passkey: without
+address, not the user. On `app.dfx.swiss`, the browser offers the passkey after the user confirms, and the
+sign-in goes ahead. On a page at another domain, even one that looks the same, the browser does not offer the passkey: without
 the passkey there is no key. Pages at addresses below `app.dfx.swiss` could also use
 it; only DFX, which owns the domain, can set them up. Even then the passkey itself stays on the device: the browser
-hands over only a signed sign-in response and a value derived from the passkey, from which the device calculates the
-key. The server also accepts a sign-in only from exactly `https://app.dfx.swiss`.
+hands over only values derived from it. The server also accepts a sign-in only from exactly `https://app.dfx.swiss`.
 
 ### How the wallet is tied to DFX
 
@@ -94,28 +93,27 @@ wallet; a wallet with a password also needs the password.
    network.
 
 In step 3, the device checks the recipient, the amount, the fee and whether the unspent remainder, the change,
-returns to the user's own wallet. For the fee, it first checks the rate the server states: a custom rate must match
-exactly, a preset level is an upper limit. It then calculates the highest permitted total fee itself: this rate times
-the payment size it estimates, rounded up to whole satoshis, plus a small unspendable remainder and, when unconfirmed
-funds are spent, the fee for their parent payments. If anything differs, it does not sign and nothing is sent. The device also
+returns to the user's own wallet. For the fee, it checks that the rate fits the one the user chose and that the total
+fee stays within a limit it calculates itself from this rate and the size of the payment, including unconfirmed parent
+payments, plus a small unspendable remainder where one occurs. If anything differs, it does not sign and nothing is sent. The device also
 calculates receiving addresses itself and does not accept them unchecked from the server. A payment that the network
 has not yet confirmed can be cancelled in some cases. Here too, the device checks that the money returns to the
 user's own wallet.
 
 A sale to DFX has no separate review page: the user confirms on the sale page, and the app uses a preset fee level. In
-addition to the checks above, the device does not sign if the fee rate is above the current fast rate given by the
-server or the fee is more than a tenth of the amount.
+addition to the checks above, the device does not sign if the fee exceeds a limit calculated from the server's current
+fast rate or is more than a tenth of the amount.
 
 ### When the wallet is open and when it is not
 
 | Situation                       | Behaviour                                                                                                                                                                                                     |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Opening                         | With the passkey. Confirmation on the device is mandatory at every sign-in.                                                                                                                                  |
+| Opening                         | With the passkey, for a wallet with a password also with the password unless this device remembers the unlock. Confirmation on the device is mandatory at every sign-in.                                                                                                                                  |
 | Paying while the wallet is open | The user confirms on the review page, for a sale to DFX on the sale page. There is no additional passkey prompt for each payment.                                                                                                               |
-| Automatic lock                  | After 15 minutes without activity. The passkey is then required again. A payment in progress can briefly delay the lock.                                                                                    |
+| Automatic lock                  | After 15 minutes without activity. Signing in is then required again. A payment in progress can briefly delay the lock.                                                                                    |
 | Maximum session length          | 12 hours.                                                                                                                                                                                                     |
-| Reloading or new tab            | Within these limits the wallet stays open in this browser, also in a new tab as long as no other tab holds it, provided the server confirms the session. If the server cannot be reached, the app shows only the last displayed state, read-only; for a wallet with a password, only if this device remembers the unlock. For a wallet without a password, the 12 words are kept in the browser for this purpose, encrypted twice. Opening them takes one key held by this browser and a second one that the server hands out only for the current session. A wallet with a password keeps no words in the browser; it opens with the unlock remembered on this device or asks for the password. |
-| Signing out                     | Locks the wallet, makes this copy unusable at once, then deletes it and asks the server to end the session. If this fails, the session on the server can stay valid until it expires, at most 12 hours after sign-in. Users should always sign out on shared devices.                                                                                                                     |
+| Reloading or new tab            | Within these limits the wallet stays open in this browser, also in a new tab as long as no other tab holds it, provided the server confirms the session. If the server cannot be reached, the app shows at most the last displayed state, read-only, if a matching copy of it is on this device; for a wallet with a password, only if this device remembers the unlock. For a wallet without a password, the 12 words are kept in the browser for this purpose, encrypted twice. Opening them takes one key held by this browser and a second one that the server hands out only for the current session. A wallet with a password keeps no words in the browser; it opens with the unlock remembered on this device or asks for the password. |
+| Signing out                     | Locks the wallet and prevents this copy from opening it again on a normal reload. The app then tries to delete the copy and to end the session on the server. If the server sign-out fails, the session on the server can stay valid until it expires, at most 12 hours after sign-in. Users should always sign out on shared devices.                                                                                                                     |
 | Block passkey                   | Possible in the settings, and permanent. All sessions end. If it is the only passkey, the app warns the user and asks for an additional confirmation.                                                       |
 
 ## Recovery
