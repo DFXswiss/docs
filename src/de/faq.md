@@ -178,8 +178,6 @@ Investiere entweder einmalig oder per Dauerauftrag (DCA) direkt in deine Hardwar
 
 Mehr dazu auf YouTube in diesem Tutorial-Video: [Crypto recovery](https://www.youtube.com/watch?v=pUQnjZZho38)
 
-Hier findest du weitere Informationen zu DFX im Textformat: [DFX-Newsletter](https://newsletter.dfx.swiss/p/bitcoin-und-kryptowhrungen-direkt-deine-bitbox-ledger-und-trezor-kaufen)
-
 ## Einbettbare Toolbox
 DFX stellt eine einbettbare Toolbox zur Verfügung, mit der DFX-Funktionalitäten auf externen Websites integriert werden können. Die technische Dokumentation und der HTML-Code sind unter https://dfx.swiss/dfx-toolbox.html abrufbar.   
 
