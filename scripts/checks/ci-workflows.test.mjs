@@ -13,11 +13,9 @@ import {
   EXISTING_BRANCHES,
   HEADER,
   MAX_SAMPLE,
-  RETIRED,
   SAMPLES,
   WORKFLOWS,
   checkEntry,
-  checkRetired,
   checkSample,
   checkTable,
   digestOf,
@@ -81,6 +79,8 @@ test('a broken copy of the real table fails', () => {
 test('the recorded samples keep their provenance counts and means', () => {
   const counts = Object.fromEntries(Object.entries(SAMPLES).map(([f, s]) => [f, s.length]));
   assert.deepEqual(counts, {
+    'a38-guard.yml': 20,
+    'a38-pr-event.yml': 5,
     'auto-release-pr.yaml': 9,
     'dev.yaml': 7,
     'main-from-develop.yml': 4,
@@ -88,34 +88,14 @@ test('the recorded samples keep their provenance counts and means', () => {
   });
   const means = Object.fromEntries(Object.entries(SAMPLES).map(([f, s]) => [f, meanOf(s)]));
   assert.deepEqual(means, {
+    'a38-guard.yml': 24.75,
+    'a38-pr-event.yml': 2.6,
     'auto-release-pr.yaml': 60 / 9,
     'dev.yaml': 305 / 7,
     'main-from-develop.yml': 3.75,
     'prd.yaml': null,
   });
   for (const [file, sample] of Object.entries(SAMPLES)) assert.deepEqual(checkSample(file, sample), [], file);
-});
-
-test('the retired A38 guard workflows are gone and no workflow_run waits for them', () => {
-  const files = repoFiles();
-  assert.deepEqual(RETIRED.files, ['a38-guard.yml', 'a38-pr-event.yml']);
-  assert.deepEqual(RETIRED.names, ['dfx pr guard', 'a38 pr event']);
-  for (const file of RETIRED.files) {
-    assert.ok(!(file in files), `${file} is absent`);
-    assert.ok(!(file in WORKFLOWS) && !(file in SAMPLES), `${file} has no entry`);
-  }
-  for (const [file, doc] of Object.entries(files)) {
-    const listed = doc?.on?.workflow_run?.workflows ?? [];
-    for (const name of RETIRED.names) assert.ok(!listed.includes(name), `${file} lists ${name}`);
-  }
-  assert.deepEqual(checkRetired(files), []);
-  const guard = { on: { schedule: [{ cron: '1 * * * *' }] }, jobs: { guard: {} } };
-  has(checkRetired({ ...files, 'a38-guard.yml': guard }), 'a38-guard.yml is retired');
-  has(checkRetired({ ...files, 'a38-pr-event.yml': guard }), 'a38-pr-event.yml is retired');
-  const waits = { on: { workflow_run: { workflows: ['a38 pr event'] } }, jobs: { a: {} } };
-  has(checkRetired({ 'x.yml': waits }), 'x.yml: workflow_run lists the retired workflow "a38 pr event"');
-  const waitsGuard = { on: { workflow_run: { workflows: ['dfx pr guard'] } }, jobs: { a: {} } };
-  has(checkRetired({ 'y.yml': waitsGuard }), 'y.yml: workflow_run lists the retired workflow "dfx pr guard"');
 });
 
 test('the real manual-only, disabled and skip-only workflows start nowhere automatically', () => {
