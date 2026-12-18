@@ -21,9 +21,9 @@ replaces and weakens none. This repository's row:
 - Branches `develop` and `main`, no `staging`; feature pull requests go into `develop`.
 - Light checks of a feature pull request: none. The A38 job `build` maps to the job `deploy` of `dev.yaml`, which runs
   only on a push to `develop`; no workflow builds or tests a pull request.
-- A38 is judged by the Hub of agent.dfx.swiss, not by a workflow of this repository: its check run `agent/approval`
-  turns green only when every A38 rule holds on the current head, and the Hub moves a pull request between Draft and
-  Ready ([ADR-871](https://github.com/DFXswiss/agent/blob/c048c1e6491d39f8014e64a710b0dc295666914a/docs/platform/adr/871-agent-dfx-swiss-the-only-approval-authority.md)
+- A38 is judged by the gate of the Hub of agent.dfx.swiss, not by a workflow of this repository: its check run
+  `agent/approval` turns green only when every A38 rule holds on the current head. Draft and Ready are the author's;
+  nothing sets Ready automatically ([ADR-871](https://github.com/DFXswiss/agent/blob/c048c1e6491d39f8014e64a710b0dc295666914a/docs/platform/adr/871-agent-dfx-swiss-the-only-approval-authority.md)
   section 7, phase 3). This repository runs no A38 guard workflow. A change below `.github/workflows/` is never
   approved by the Hub; a person merges it.
 - Heavy suites: none.
