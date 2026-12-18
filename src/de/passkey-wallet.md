@@ -22,7 +22,7 @@ Geräte-PIN. Die Website bekommt den Passkey selbst nie zu sehen. Und er gehört
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Wo liegen die Schlüssel?                    | Auf dem Gerät des Nutzers. Es berechnet sie bei der Anmeldung aus dem Passkey; bei einer Wallet mit Passwort entschlüsselt es sie mit dem Passwort.                                                |
 | Kann DFX auf das Guthaben zugreifen?        | Der Wallet-Server von DFX besitzt weder Schlüssel noch lesbare Wiederherstellungswörter. Ohne sie kann er keine Zahlung unterschreiben. |
-| Kann eine Phishing-Seite den Passkey nutzen? | Nein. Der Browser gibt ihn nur für `app.dfx.swiss` und Adressen darunter frei, nicht für eine nachgebaute Seite unter einer anderen Adresse. Zudem nimmt der Server eine Anmeldung nur von genau `https://app.dfx.swiss` an.       |
+| Kann eine Phishing-Seite den Passkey nutzen? | Nein. Der Browser gibt ihn nur für `app.dfx.swiss` und Adressen darunter frei, nicht für eine nachgebaute Seite unter einer anderen Domain. Zudem nimmt der Server eine Anmeldung nur von genau `https://app.dfx.swiss` an.       |
 | Was ist, wenn der Passkey verloren geht?    | Mit den 12 Wiederherstellungswörtern lässt sich die Wallet in einer anderen Bitcoin-Wallet öffnen, sofern der Nutzer sie vorher notiert hat. |
 | Ist der Nutzer an DFX gebunden?             | Nein. Die Wallet folgt offenen Bitcoin-Standards und lässt sich auch ohne DFX öffnen.                                         |
 | Lässt sich das nachprüfen?                  | Ja. Der Quellcode der App, des Wallet-Pakets und des Wallet-Servers ist öffentlich.                                           |
@@ -31,9 +31,10 @@ Geräte-PIN. Die Website bekommt den Passkey selbst nie zu sehen. Und er gehört
 
 In der Regel berechnet das Gerät aus dem Passkey 12 Wörter und daraus die Bitcoin-Schlüssel. Derselbe Passkey ergibt immer dieselbe
 Wallet. Wiederherstellungswörter und private Schlüssel verlassen das Gerät nicht unverschlüsselt; nach dem Sperren
-werden die Schlüssel im Arbeitsspeicher gelöscht. Der Wallet-Server erhält kein Geheimnis in lesbarer Form: Er erhält den
-öffentlichen Teil des Passkeys und dessen unterschriebene Anmeldeantworten, die Bitcoin-Adressen, die Zahlungsaufträge
-und die fertig unterschriebene Zahlung, bei einer Wallet mit Passwort zudem die verschlüsselten Wörter.
+werden die Schlüssel im Arbeitsspeicher gelöscht. Der Wallet-Server erhält nie die privaten Schlüssel, die lesbaren Wörter, den
+geheimen Wert des Passkeys oder ein Wallet-Passwort. Er erhält den öffentlichen Teil des Passkeys und dessen
+unterschriebene Anmeldeantworten, die Bitcoin-Adressen, die Zahlungsaufträge und die fertig unterschriebene Zahlung,
+den Lesezugriff für den Verlauf und bei einer Wallet mit Passwort die verschlüsselten Wörter.
 
 ### Was wo liegt
 
@@ -52,8 +53,10 @@ die Wallet, und auf dem Server liegt eine verschlüsselte Fassung der Wörter (s
 
 Eine nachgebaute Seite ist mit blossem Auge oft schwer zu erkennen. Beim Passkey prüft deshalb der Browser die Adresse,
 nicht der Nutzer. Auf `app.dfx.swiss` bietet der Browser den Passkey nach der Bestätigung des Nutzers an, und die
-Wallet öffnet sich. Auf einer Seite unter einer anderen Adresse, auch wenn sie gleich aussieht, bietet der Browser den
-Passkey nicht an: Ohne Passkey gibt es keinen Schlüssel.
+Wallet öffnet sich. Auf einer Seite unter einer anderen Domain, auch wenn sie gleich aussieht, bietet der Browser den
+Passkey nicht an: Ohne Passkey gibt es keinen Schlüssel. Adressen unterhalb von `app.dfx.swiss` bekämen den Passkey
+ebenfalls; einrichten kann sie nur DFX, der die Domain gehört. Der Server nimmt eine Anmeldung zudem nur von genau
+`https://app.dfx.swiss` an.
 
 ### Wie die Bindung an DFX umgesetzt ist
 
@@ -90,8 +93,10 @@ Wallet mit Passwort braucht zusätzlich das Passwort.
 4. **Unterschreiben (Gerät):** Erst jetzt unterschreibt das Gerät. Der Server gibt die fertige Zahlung an das
    Bitcoin-Netzwerk weiter.
 
-In Schritt 3 prüft das Gerät Empfänger, Betrag, ob die Gebühr den gewählten Satz nicht übersteigt, und ob der nicht ausgegebene Rest, das Wechselgeld, an die
-eigene Wallet zurückgeht. Weicht etwas ab, unterschreibt es nicht, und es wird nichts gesendet. Auch die
+In Schritt 3 prüft das Gerät Empfänger, Betrag, Gebühr und ob der nicht ausgegebene Rest, das Wechselgeld, an die
+eigene Wallet zurückgeht. Ein eigener Gebührensatz muss genau stimmen, eine vorgegebene Stufe ist eine Obergrenze; die
+Gesamtgebühr darf darüber nur um einen kleinen, nicht ausgebbaren Rest liegen und, wenn unbestätigtes Guthaben
+ausgegeben wird, um die Gebühr für dessen Vorgängerzahlungen. Weicht etwas ab, unterschreibt es nicht, und es wird nichts gesendet. Auch die
 Empfangsadressen berechnet das Gerät selbst und übernimmt sie nicht ungeprüft vom Server. Eine gesendete Zahlung, die
 das Netzwerk noch nicht bestätigt hat, lässt sich unter Umständen stornieren. Auch dabei prüft das Gerät, dass das Geld
 an die eigene Wallet zurückgeht.
@@ -105,7 +110,7 @@ an die eigene Wallet zurückgeht.
 | Automatische Sperre        | Nach 15 Minuten ohne Aktivität. Danach ist wieder der Passkey nötig. Eine gerade laufende Zahlung kann die Sperre kurz aufschieben.                                                                                      |
 | Höchstdauer einer Sitzung  | 12 Stunden.                                                                                                                                                                                                              |
 | Neu laden oder neuer Tab   | Innerhalb dieser Zeiten bleibt die Wallet in diesem Browser offen, auch in einem neuen Tab, solange kein anderer Tab sie hält. Bei einer Wallet ohne Passwort liegen dafür die 12 Wörter doppelt verschlüsselt im Browser. Zum Öffnen braucht es einen Schlüssel dieses Browsers und einen zweiten, den der Server nur für die laufende Sitzung herausgibt. Eine Wallet mit Passwort legt keine Wörter im Browser ab; sie öffnet sich mit der auf dem Gerät gemerkten Entsperrung oder fragt nach dem Passwort. |
-| Abmelden                   | Sperrt die Wallet, löscht diese Kopie und beendet die Sitzung auf dem Server. Erreicht diese Anfrage den Server nicht, endet die Sitzung dort spätestens nach ihren 12 Stunden. Auf gemeinsam genutzten Geräten sollte man sich immer abmelden.                                                                                                              |
+| Abmelden                   | Sperrt die Wallet, löscht diese Kopie und bittet den Server, die Sitzung zu beenden. Schlägt das fehl, kann die Sitzung auf dem Server bis zu ihrem Ablauf gültig bleiben, höchstens 12 Stunden nach der Anmeldung. Auf gemeinsam genutzten Geräten sollte man sich immer abmelden.                                                                                                              |
 | Passkey sperren            | In den Einstellungen möglich und endgültig. Alle Sitzungen enden. Ist es der einzige Passkey, warnt die App und verlangt eine zusätzliche Bestätigung.                                                                    |
 
 ## Wiederherstellung
@@ -113,9 +118,10 @@ an die eigene Wallet zurückgeht.
 Die 12 Wiederherstellungswörter sind der Generalschlüssel. Mit ihnen lässt sich die Wallet auch dann öffnen, wenn der
 Passkey fehlt oder DFX nicht erreichbar ist. Passkey und Wörter sind die beiden Wege in die Wallet.
 
-- **Jederzeit abrufbar.** Die Wörter stehen in der geöffneten Wallet unter
+- **In der geöffneten Wallet abrufbar.** Die Wörter stehen unter
   *Einstellungen → Export → Wiederherstellungsphrase exportieren*. Vorher bestätigt der Nutzer sechs
-  Sicherheitshinweise und dann seinen Passkey, bei einer Wallet mit Passwort das Passwort.
+  Sicherheitshinweise und dann seinen Passkey, bei einer Wallet mit Passwort das Passwort. Eine Wallet mit
+  Passwort braucht dafür eine Verbindung zum Wallet-Server.
 - **Freiwillig.** Die App verlangt beim Anlegen keine Sicherung und erinnert auch nicht daran. Ob und wann der Nutzer
   die Wörter notiert, entscheidet er selbst.
 - **Offener Standard.** Die Wörter funktionieren in anderen Bitcoin-Wallets. Die App nennt als Beispiele Sparrow,
@@ -128,7 +134,7 @@ Passkey fehlt oder DFX nicht erreichbar ist. Passkey und Wörter sind die beiden
 
 | Fall                                              | Folge                                                                                                                                                                                              |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| das Gerät verloren geht                           | Solange eine Sitzung läuft (höchstens 12 Stunden), öffnet sich die Wallet in diesem Browser ohne neue Bestätigung. Danach braucht eine Anmeldung Gesicht, Finger oder Geräte-PIN des Nutzers, bei einer Wallet mit Passwort zudem das Passwort, sofern das Gerät die Entsperrung nicht gemerkt hat. Ob der Passkey auf einem neuen Gerät wieder da ist, hängt davon ab, ob der Passwortmanager ihn auf andere Geräte überträgt. Sonst helfen die 12 Wörter. |
+| das Gerät verloren geht                           | Innerhalb von 15 Minuten nach der letzten Aktivität und höchstens 12 Stunden nach der Anmeldung kann sich die Wallet in diesem Browser ohne neue Passkey-Bestätigung wieder öffnen; eine Wallet mit Passwort kann trotzdem nach dem Passwort fragen. Danach braucht eine Anmeldung Gesicht, Finger oder Geräte-PIN des Nutzers, bei einer Wallet mit Passwort zudem das Passwort, sofern das Gerät die Entsperrung nicht gemerkt hat. Ob der Passkey auf einem neuen Gerät wieder da ist, hängt davon ab, ob der Passwortmanager ihn auf andere Geräte überträgt. Sonst helfen die 12 Wörter. |
 | DFX nicht erreichbar ist                          | Die Bitcoin liegen im Bitcoin-Netzwerk, nicht bei DFX. Mit den notierten Wörtern sind sie in einer anderen Wallet verfügbar.                                                                       |
 | jemand die Datenbank des Wallet-Servers stiehlt   | Darin stehen Adressen und öffentliche Schlüssel, aber keine lesbaren Wiederherstellungswörter und keine privaten Schlüssel.                                                                        |
 | jemand die 12 Wörter erfährt                      | Er kann über das gesamte Guthaben verfügen, auch ohne Passkey.                                                                                                                                     |
@@ -147,7 +153,7 @@ Anmeldung mit dem Passkey. Die automatische Sperre und die Höchstdauer einer Si
 Kaufen und Verkaufen gehören zur Wallet. Dafür meldet sie sich beim DFX-Konto an. Den Zugriff auf die Schlüssel gibt
 sie dabei nicht ab.
 
-- **Kaufen per Banküberweisung.** Der Nutzer überweist an DFX. DFX zahlt die Bitcoin an die Adresse aus, mit der sich
+- **Kaufen per Banküberweisung.** Der Nutzer überweist an die Bankverbindung, die die App anzeigt. DFX zahlt die Bitcoin an die Adresse aus, mit der sich
   die Wallet angemeldet hat.
 - **Verkaufen auf das Bankkonto.** Nach der Bestätigung sendet die Wallet den Betrag an DFX, und DFX zahlt auf die
   gewählte IBAN aus. Dabei gelten dieselben Prüfungen wie bei jeder Zahlung.

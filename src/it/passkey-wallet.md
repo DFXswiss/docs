@@ -22,7 +22,7 @@ caso `app.dfx.swiss`, compresi gli indirizzi sottostanti.
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | Dove si trovano le chiavi?                 | Sul dispositivo dell’utente, che le calcola dalla passkey al momento dell’accesso; per un wallet con password le decifra con la password.                                           |
 | DFX può accedere ai fondi?                 | Il server wallet di DFX non possiede né le chiavi né parole di recupero leggibili. Senza di esse non può firmare alcun pagamento. |
-| Un sito di phishing può usare la passkey?  | No. Il browser la rilascia solo per `app.dfx.swiss` e gli indirizzi sottostanti, non per una copia del sito a un altro indirizzo. Inoltre il server accetta un accesso solo esattamente da `https://app.dfx.swiss`.                        |
+| Un sito di phishing può usare la passkey?  | No. Il browser la rilascia solo per `app.dfx.swiss` e gli indirizzi sottostanti, non per una copia del sito su un altro dominio. Inoltre il server accetta un accesso solo esattamente da `https://app.dfx.swiss`.                        |
 | Cosa succede se la passkey va persa?       | Con le 12 parole di recupero il wallet si apre in un altro wallet Bitcoin, a condizione che l’utente le abbia annotate prima. |
 | L’utente è vincolato a DFX?                | No. Il wallet segue standard Bitcoin aperti e si può aprire anche senza DFX.                                                 |
 | Si può verificare?                         | Sì. Il codice sorgente dell’app, del pacchetto wallet e del server wallet è pubblico.                                        |
@@ -31,9 +31,10 @@ caso `app.dfx.swiss`, compresi gli indirizzi sottostanti.
 
 Di norma il dispositivo calcola dalla passkey 12 parole e da queste le chiavi Bitcoin. La stessa passkey produce sempre lo stesso
 wallet. Le parole di recupero e le chiavi private non lasciano il dispositivo in chiaro; al blocco, le chiavi vengono
-cancellate dalla memoria. Il server wallet non riceve alcun segreto in chiaro: riceve la parte pubblica della
-passkey e le sue risposte di accesso firmate, gli indirizzi Bitcoin, gli ordini di pagamento e il pagamento firmato,
-e per un wallet con password le parole cifrate.
+cancellate dalla memoria. Il server wallet non riceve mai le chiavi private, le parole in chiaro, il valore
+segreto della passkey né una password del wallet. Riceve la parte pubblica della passkey e le sue risposte di accesso
+firmate, gli indirizzi Bitcoin, gli ordini di pagamento e il pagamento firmato, l’accesso in sola lettura per la
+cronologia e, per un wallet con password, le parole cifrate.
 
 ### Cosa si trova dove
 
@@ -52,8 +53,9 @@ personale protegge il wallet, e il server conserva una versione cifrata delle pa
 
 Una copia di un sito è spesso difficile da riconoscere a occhio nudo. Con una passkey è quindi il browser a controllare
 l’indirizzo, non l’utente. Su `app.dfx.swiss` il browser offre la passkey dopo la conferma dell’utente, e il wallet si
-apre. Su un sito con un altro indirizzo, anche se ha lo stesso aspetto, il browser non offre la passkey: senza passkey
-non c’è alcuna chiave.
+apre. Su un sito di un altro dominio, anche se ha lo stesso aspetto, il browser non offre la passkey: senza passkey
+non c’è alcuna chiave. Anche gli indirizzi sotto `app.dfx.swiss` la riceverebbero; solo DFX, a cui appartiene il
+dominio, può crearli. Inoltre il server accetta un accesso solo esattamente da `https://app.dfx.swiss`.
 
 ### Come è realizzato il legame con DFX
 
@@ -88,8 +90,10 @@ con password richiede anche la password.
 3. **Verificare (dispositivo):** il dispositivo confronta la bozza con l’ordine. L’utente vede il riepilogo e conferma.
 4. **Firmare (dispositivo):** solo ora il dispositivo firma. Il server inoltra il pagamento finito alla rete Bitcoin.
 
-Nel passo 3 il dispositivo verifica destinatario, importo, che la commissione non superi il tasso scelto, e se l’importo non speso, il resto, torna al
-wallet dell’utente. Se qualcosa non corrisponde, non firma e non viene inviato nulla. Anche gli
+Nel passo 3 il dispositivo verifica destinatario, importo, commissione e se l’importo non speso, il resto, torna al
+wallet dell’utente. Un tasso personalizzato deve corrispondere esattamente, un livello predefinito è un limite
+massimo; la commissione totale può superarlo solo di un piccolo resto non spendibile e, se si spendono fondi non
+confermati, della commissione dei loro pagamenti precedenti. Se qualcosa non corrisponde, non firma e non viene inviato nulla. Anche gli
 indirizzi di ricezione il dispositivo li calcola da sé e non li accetta dal server senza verifica. Un pagamento inviato
 che la rete non ha ancora confermato può in alcuni casi essere annullato. Anche in questo caso il dispositivo verifica
 che il denaro torni al wallet dell’utente.
@@ -103,7 +107,7 @@ che il denaro torni al wallet dell’utente.
 | Blocco automatico                | Dopo 15 minuti senza attività. Poi serve di nuovo la passkey. Un pagamento in corso può ritardare brevemente il blocco.                                                                                                |
 | Durata massima di una sessione   | 12 ore.                                                                                                                                                                                                                |
 | Ricaricare o nuova scheda        | Entro questi limiti il wallet resta aperto in questo browser, anche in una nuova scheda finché nessun’altra scheda lo tiene. Per un wallet senza password le 12 parole sono conservate a questo scopo nel browser, cifrate due volte. Per aprirle servono una chiave di questo browser e una seconda, che il server rilascia solo per la sessione in corso. Un wallet con password non conserva parole nel browser; si apre con lo sblocco memorizzato sul dispositivo o chiede la password. |
-| Disconnessione                   | Blocca il wallet, cancella questa copia e termina la sessione sul server. Se questa richiesta non raggiunge il server, lì la sessione scade al più tardi dopo le sue 12 ore. Sui dispositivi condivisi bisognerebbe sempre disconnettersi.                                                                                                             |
+| Disconnessione                   | Blocca il wallet, cancella questa copia e chiede al server di terminare la sessione. Se non riesce, la sessione sul server può restare valida fino alla scadenza, al massimo 12 ore dopo l’accesso. Sui dispositivi condivisi bisognerebbe sempre disconnettersi.                                                                                                             |
 | *Bloccare passkey*               | Possibile nelle impostazioni, ed è definitivo. Tutte le sessioni terminano. Se è l’unica passkey, l’app avverte e chiede una conferma aggiuntiva.                                                                     |
 
 ## Ripristino
@@ -111,9 +115,10 @@ che il denaro torni al wallet dell’utente.
 Le 12 parole di recupero sono la chiave maestra. Aprono il wallet anche se la passkey manca o se DFX non è
 raggiungibile. La passkey e le parole sono le due vie d’accesso al wallet.
 
-- **Disponibili in ogni momento.** Le parole si trovano nel wallet aperto, in
+- **Disponibili nel wallet aperto.** Le parole si trovano in
   *Impostazioni → Esportazione → Esportare la frase di recupero*. Prima l’utente conferma sei avvisi di sicurezza e
-  poi la sua passkey, o la password per un wallet con password.
+  poi la sua passkey, o la password per un wallet con password. Un wallet con password ha bisogno
+  per questo di una connessione al server wallet.
 - **Facoltativo.** L’app non richiede un backup alla creazione e non invia promemoria. L’utente decide da sé se e
   quando annotare le parole.
 - **Standard aperto.** Le parole funzionano in altri wallet Bitcoin. L’app cita come esempi Sparrow, BlueWallet,
@@ -126,7 +131,7 @@ raggiungibile. La passkey e le parole sono le due vie d’accesso al wallet.
 
 | Caso                                               | Conseguenza                                                                                                                                                                                                 |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| il dispositivo va perso                            | Finché una sessione è in corso (al massimo 12 ore), il wallet si riapre in questo browser senza nuova conferma. Poi un accesso richiede il volto, il dito o il PIN del dispositivo dell’utente, e per un wallet con password anche la password, a meno che il dispositivo non abbia memorizzato lo sblocco. Se la passkey sia disponibile su un nuovo dispositivo dipende dal fatto che il gestore di password la trasferisca su altri dispositivi. Altrimenti aiutano le 12 parole. |
+| il dispositivo va perso                            | Entro 15 minuti dall’ultima attività e al massimo 12 ore dopo l’accesso, il wallet può riaprirsi in questo browser senza nuova conferma della passkey; un wallet con password può comunque chiedere la password. Poi un accesso richiede il volto, il dito o il PIN del dispositivo dell’utente, e per un wallet con password anche la password, a meno che il dispositivo non abbia memorizzato lo sblocco. Se la passkey sia disponibile su un nuovo dispositivo dipende dal fatto che il gestore di password la trasferisca su altri dispositivi. Altrimenti aiutano le 12 parole. |
 | DFX non è raggiungibile                            | I bitcoin si trovano sulla rete Bitcoin, non presso DFX. Con le parole annotate sono disponibili in un altro wallet.                                                                                        |
 | qualcuno ruba la banca dati del server wallet      | Contiene indirizzi e chiavi pubbliche, ma nessuna parola di recupero leggibile e nessuna chiave privata.                                                                                                    |
 | qualcuno viene a conoscenza delle 12 parole        | Quella persona può disporre di tutti i fondi, anche senza passkey.                                                                                                                                          |
@@ -145,7 +150,7 @@ automatico e la durata massima di una sessione restano validi.
 Acquisto e vendita fanno parte del wallet. Per questo il wallet accede al conto DFX. Non cede però l’accesso alle
 chiavi.
 
-- **Acquistare con bonifico bancario.** L’utente versa il denaro a DFX con un bonifico. DFX accredita i bitcoin
+- **Acquistare con bonifico bancario.** L’utente versa il denaro con un bonifico alle coordinate bancarie mostrate nell’app. DFX accredita i bitcoin
   all’indirizzo con cui il wallet ha effettuato l’accesso.
 - **Vendere su un conto bancario.** Dopo la conferma il wallet invia l’importo a DFX, e DFX lo versa sull’IBAN scelto.
   Valgono gli stessi controlli di ogni pagamento.
