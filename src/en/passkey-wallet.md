@@ -13,32 +13,34 @@ on their device and are not passed to DFX.
 
 A passkey is a digital key that replaces a password. The user's device or password manager stores it and releases it
 only after the user confirms, for example with face recognition, a fingerprint or the device PIN. The website never
-gets to see the passkey itself. And it is tied to one internet address, in this case `app.dfx.swiss`.
+gets to see the passkey itself. And it is tied to one internet address, in this case `app.dfx.swiss`,
+including the addresses below it.
 
 ### The main questions in brief
 
 | Question                             | Answer                                                                                                                   |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Where are the keys?                  | On the user's device. It calculates them from the passkey at sign-in.                                                    |
+| Where are the keys?                  | On the user's device. It calculates them from the passkey at sign-in; for a wallet with a password, it decrypts them with the password.                                                    |
 | Can DFX access the funds?            | The DFX wallet server holds neither keys nor readable recovery words. Without them it cannot sign a payment.            |
-| Can a phishing site use the passkey? | No. The browser releases it only for `app.dfx.swiss`, not for a copied page at a different address.                      |
+| Can a phishing site use the passkey? | No. The browser releases it only for `app.dfx.swiss` and addresses below it, not for a copied page at a different address. The server also accepts a sign-in only from exactly `https://app.dfx.swiss`.                      |
 | What if the passkey is lost?         | The 12 recovery words open the wallet in another Bitcoin wallet, provided the user wrote them down beforehand.          |
 | Is the user tied to DFX?             | No. The wallet follows open Bitcoin standards and can also be opened without DFX.                                        |
 | Can this be checked?                 | Yes. The source code of the app, the wallet package and the wallet server is public.                                     |
 
 ## Keys
 
-From the passkey, the device calculates 12 words, and from these the Bitcoin keys. The same passkey always results in
+As a rule, the device calculates 12 words from the passkey, and from these the Bitcoin keys. The same passkey always results in
 the same wallet. The recovery words and the private keys do not leave the device unencrypted; when the wallet locks,
-the keys are deleted from memory. The wallet server receives only the public part of the passkey, the Bitcoin
-addresses and the signed payment.
+the keys are deleted from memory. The wallet server receives no secret in readable form: it receives the public part
+of the passkey and its signed sign-in responses, the Bitcoin addresses, the payment requests and the signed payment,
+and for a wallet with a password the encrypted words.
 
 ### What is kept where
 
 | Data                      | User's device                                                                                                                          | DFX wallet server                                                                     |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | Passkey                   | In the device's passkey storage or in the password manager                                                                             | Only the public part, which is used to verify the sign-in                             |
-| 12 words and private keys | In memory while the wallet is open. For page reloads, also a double-encrypted, time-limited copy in the browser (see [Everyday use](#everyday-use)) | Not present. The server rejects requests that contain secret values of the passkey |
+| 12 words and private keys | In memory while the wallet is open. For page reloads, also a double-encrypted, time-limited copy in the browser, except for a wallet with a password (see [Everyday use](#everyday-use)) | Not present in readable form. The server rejects passkey responses that contain the passkey's secret value |
 | Addresses and payments    | The device calculates its own addresses                                                                                                | Known. The server needs them to show balance and history                              |
 | Last displayed state      | Balance and history for display without internet, next to the copy for page reloads. No keys, words or addresses                       | Source of this data                                                                   |
 
@@ -59,7 +61,7 @@ the passkey there is no key.
    link can change it.
 2. **Second check on the server.** The server accepts a sign-in only if it comes from `https://app.dfx.swiss` and the
    passkey's signature is valid.
-3. **Every sign-in is unique.** Each sign-in uses a fresh random number. It is valid for five minutes and only once. An
+3. **Every sign-in is unique.** Each sign-in uses a fresh random number. It is valid for at most five minutes and only once. An
    intercepted response cannot be reused.
 4. **Cannot be embedded in other sites.** The wallet page cannot be displayed inside another website. Nobody can place
    their own interface on top of it that way.
@@ -77,17 +79,17 @@ phone, e-mail, chat or support.
 ## Everyday use
 
 To create a new wallet, the user creates a passkey and confirms it. From then on, the passkey is enough to open the
-wallet.
+wallet; a wallet with a password also needs the password.
 
 ### How a payment works
 
-1. **Enter (user):** recipient and amount, and the network fee.
+1. **Enter (user):** recipient and amount, and the network fee, as a preset level or a custom rate.
 2. **Prepare (wallet server):** the server puts the payment together. It cannot sign it.
 3. **Check (device):** the device compares the draft with the request. The user sees the summary and confirms.
 4. **Sign (device):** only now does the device sign. The server passes the finished payment on to the Bitcoin
    network.
 
-In step 3, the device checks the recipient, the amount, the fee and whether the unspent remainder, the change,
+In step 3, the device checks the recipient, the amount, that the fee does not exceed the chosen rate, and whether the unspent remainder, the change,
 returns to the user's own wallet. If anything differs, it does not sign and nothing is sent. The device also
 calculates receiving addresses itself and does not accept them unchecked from the server. A payment that the network
 has not yet confirmed can be cancelled in some cases. Here too, the device checks that the money returns to the
@@ -101,8 +103,8 @@ user's own wallet.
 | Paying while the wallet is open | The user confirms on the review page. There is no additional passkey prompt for each payment.                                                                                                               |
 | Automatic lock                  | After 15 minutes without activity. The passkey is then required again. A payment in progress can briefly delay the lock.                                                                                    |
 | Maximum session length          | 12 hours.                                                                                                                                                                                                     |
-| Reloading the page              | Within these limits the wallet stays open. For this purpose the 12 words are kept in the browser, encrypted twice. Opening them takes one key held by this browser and a second one that the server hands out only for the current session. |
-| Signing out                     | Ends the session and deletes this copy. Users should always sign out on shared devices.                                                                                                                     |
+| Reloading or new tab            | Within these limits the wallet stays open in this browser, also in a new tab as long as no other tab holds it. For a wallet without a password, the 12 words are kept in the browser for this purpose, encrypted twice. Opening them takes one key held by this browser and a second one that the server hands out only for the current session. A wallet with a password keeps no words in the browser; it opens with the unlock remembered on this device or asks for the password. |
+| Signing out                     | Locks the wallet, deletes this copy and ends the session on the server. If that request does not reach the server, the session there ends after its 12 hours at the latest. Users should always sign out on shared devices.                                                                                                                     |
 | Block passkey                   | Possible in the settings, and permanent. All sessions end. If it is the only passkey, the app warns the user and asks for an additional confirmation.                                                       |
 
 ## Recovery
@@ -110,13 +112,13 @@ user's own wallet.
 The 12 recovery words are the master key. They open the wallet even if the passkey is missing or DFX cannot be
 reached. The passkey and the 12 words are the two ways into the wallet.
 
-- **Available at any time.** The words are in the settings of the open wallet, under *Export recovery phrase*. The
-  user first confirms six safety notices and then the passkey.
+- **Available at any time.** The words are in the open wallet under *Settings → Export → Export recovery phrase*.
+  The user first confirms six safety notices and then the passkey, or the password for a wallet with a password.
 - **Voluntary.** The app does not require a backup when the wallet is created, and does not send reminders. Whether
   and when to write the words down is up to the user.
 - **Open standard.** The words work in other Bitcoin wallets. The app names Sparrow, BlueWallet, Electrum and
   Blockstream App as examples and shows the settings needed. The steps are in the guide
-  [Open your DFX wallet in another app](./wallet-exit.md).
+  [Open your DFX wallet in another app](https://docs.dfx.swiss/en/wallet-exit.html).
 - **Optional self-check.** After writing the words down, users can have the app ask for a few of them to check that
   they copied them correctly.
 
@@ -124,18 +126,19 @@ reached. The passkey and the 12 words are the two ways into the wallet.
 
 | Case                                     | Consequence                                                                                                                                                                                   |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the device is lost                       | To sign in, a finder needs the user's face, finger or device PIN. Whether the passkey is available on a new device depends on whether the password manager carries it over to other devices. Otherwise the 12 words help. |
+| the device is lost                       | While a session is still running (at most 12 hours), the wallet opens again in this browser without a new confirmation. After that, signing in needs the user's face, finger or device PIN, and for a wallet with a password also the password, unless this device remembers the unlock. Whether the passkey is available on a new device depends on whether the password manager carries it over to other devices. Otherwise the 12 words help. |
 | DFX cannot be reached                    | The bitcoin are on the Bitcoin network, not with DFX. With the words written down, they are available in another wallet.                                                                     |
 | someone steals the wallet server's database | It contains addresses and public keys, but no readable recovery words and no private keys.                                                                                                |
 | someone learns the 12 words              | That person can spend all the funds, even without the passkey.                                                                                                                                |
-| both passkey and words are lost          | The funds are lost. DFX cannot restore either of them.                                                                                                                                        |
+| both passkey and words are lost          | The funds are lost. DFX cannot restore either of them. Only while a session is still open can the funds still be sent to another wallet.                                                                                                                                        |
 
 ### Special case: wallet with a password
 
 Not every passkey can produce a wallet key. In that case the device generates the 12 words at random and encrypts them
 with a personal password of at least 10 characters. The server stores only the encrypted version; DFX does not know the
 password and cannot reset it. Opening the wallet takes both passkey and password. If the user wishes, a device can
-remain unlocked for up to 7 days; signing in with the passkey is still required.
+remember the unlock for up to 7 days, so that signing in with the passkey is enough there. The automatic lock and the
+maximum session length still apply.
 
 ## DFX account and features
 
@@ -158,13 +161,13 @@ app, not in the wallet.
 
 | Area                | Features in production                                                                                                           |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Send and receive    | Bitcoin, with a choice of network fee and amounts entered in bitcoin or in a currency. Unconfirmed payments can be cancelled while the network allows it |
+| Send and receive    | Bitcoin, with a choice of network fee and amounts entered in bitcoin or in a currency. Unconfirmed payments can be cancelled in some cases |
 | Buy and sell        | By bank via DFX, on the wallet's own pages                                                                                       |
 | Display             | Balance with its value in a currency, history, last loaded state also offline                                                    |
 | Receipts and export | Payment receipts as PDF, history as CSV for CoinTracking                                                                         |
 | Independence        | Recovery words and the details needed to open the wallet outside DFX                                                             |
 | Not available       | Other blockchains, Lightning, import of existing wallets, hardware wallets                                                       |
-| Requirements        | Browser with passkey support. At least iOS 18, iPadOS 18 or Android 9                                                            |
+| Requirements        | Browser with passkey support; a browser that reports no support for the passkey extension PRF is refused. At least iOS 18, iPadOS 18 or Android 9                                                            |
 
 ## Limits
 
@@ -174,7 +177,7 @@ app, not in the wallet.
   there unaltered.
 - **The user's passkey storage.** Anyone with access to the password manager and the means to unlock the device can
   also use the passkey.
-- **Confirmed payments are final.** The device makes sure that the payment matches the request. Whether the address
+- **A confirmed payment cannot be cancelled.** The device makes sure that the payment matches the request. Whether the address
   entered is the right one is for the user to check.
 
 ## Technical summary

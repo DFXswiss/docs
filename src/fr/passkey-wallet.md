@@ -14,32 +14,33 @@ bitcoins : les clés sont créées sur son appareil, DFX ne les reçoit pas.
 Une passkey est une clé numérique qui remplace un mot de passe. L’appareil ou le gestionnaire de mots de passe de
 l’utilisateur la conserve et ne la libère qu’après une confirmation, par exemple par reconnaissance faciale, empreinte
 digitale ou code PIN de l’appareil. Le site web ne voit jamais la passkey elle-même. Et elle est liée à une seule
-adresse internet, ici `app.dfx.swiss`.
+adresse internet, ici `app.dfx.swiss`, y compris les adresses situées en dessous.
 
 ### Les principales questions en bref
 
 | Question                                         | Réponse                                                                                                                   |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Où se trouvent les clés ?                        | Sur l’appareil de l’utilisateur. Il les calcule à partir de la passkey lors de la connexion.                              |
+| Où se trouvent les clés ?                        | Sur l’appareil de l’utilisateur. Il les calcule à partir de la passkey lors de la connexion ; pour un wallet avec mot de passe, il les déchiffre avec le mot de passe.                              |
 | DFX peut-il accéder aux fonds ?                  | Le serveur wallet de DFX ne possède ni les clés ni des mots de récupération lisibles. Sans eux, il ne peut signer aucun paiement. |
-| Un site de phishing peut-il utiliser la passkey ? | Non. Le navigateur ne la libère que pour `app.dfx.swiss`, pas pour une copie du site à une autre adresse.                |
+| Un site de phishing peut-il utiliser la passkey ? | Non. Le navigateur ne la libère que pour `app.dfx.swiss` et les adresses situées en dessous, pas pour une copie du site à une autre adresse. De plus, le serveur n’accepte une connexion que depuis exactement `https://app.dfx.swiss`.                |
 | Que se passe-t-il si la passkey est perdue ?     | Les 12 mots de récupération ouvrent le wallet dans un autre wallet Bitcoin, à condition que l’utilisateur les ait notés auparavant. |
 | L’utilisateur est-il lié à DFX ?                 | Non. Le wallet suit des standards Bitcoin ouverts et peut aussi être ouvert sans DFX.                                     |
 | Peut-on le vérifier ?                            | Oui. Le code source de l’application, du paquet wallet et du serveur wallet est public.                                   |
 
 ## Clés
 
-À partir de la passkey, l’appareil calcule 12 mots, puis à partir de ceux-ci les clés Bitcoin. La même passkey donne
+En règle générale, l’appareil calcule 12 mots à partir de la passkey, puis à partir de ceux-ci les clés Bitcoin. La même passkey donne
 toujours le même wallet. Les mots de récupération et les clés privées ne quittent pas l’appareil sans être chiffrés ;
-au verrouillage, les clés sont effacées de la mémoire. Le serveur wallet ne reçoit que la partie publique de la
-passkey, les adresses Bitcoin et le paiement signé.
+au verrouillage, les clés sont effacées de la mémoire. Le serveur wallet ne reçoit aucun secret en clair : il reçoit la partie
+publique de la passkey et ses réponses de connexion signées, les adresses Bitcoin, les ordres de paiement et le
+paiement signé, ainsi que, pour un wallet avec mot de passe, les mots chiffrés.
 
 ### Ce qui se trouve où
 
 | Données                     | Appareil de l’utilisateur                                                                                                                                  | Serveur wallet de DFX                                                                    |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Passkey                     | Dans le stockage de passkeys de l’appareil ou dans le gestionnaire de mots de passe                                                                        | Uniquement la partie publique, qui sert à vérifier la connexion                          |
-| 12 mots et clés privées     | En mémoire tant que le wallet est ouvert. Pour le rechargement de la page, en plus une copie doublement chiffrée et limitée dans le temps dans le navigateur (voir [Au quotidien](#au-quotidien)) | Absents. Le serveur refuse les requêtes qui contiennent des valeurs secrètes de la passkey |
+| 12 mots et clés privées     | En mémoire tant que le wallet est ouvert. Pour le rechargement de la page, en plus une copie doublement chiffrée et limitée dans le temps dans le navigateur, sauf pour un wallet avec mot de passe (voir [Au quotidien](#au-quotidien)) | Absents en clair. Le serveur refuse les réponses de passkey qui contiennent la valeur secrète de la passkey |
 | Adresses et paiements       | L’appareil calcule lui-même ses adresses                                                                                                                   | Connus. Le serveur en a besoin pour afficher le solde et l’historique                    |
 | Dernier état affiché        | Solde et historique pour l’affichage sans internet, à côté de la copie pour le rechargement. Sans clés, sans mots et sans adresses                         | Source de ces données                                                                    |
 
@@ -61,7 +62,7 @@ propose pas la passkey : sans passkey, pas de clé.
 2. **Seconde vérification sur le serveur.** Le serveur n’accepte une connexion que si elle provient de
    `https://app.dfx.swiss` et que la signature de la passkey est valable.
 3. **Chaque connexion est unique.** Chaque connexion utilise un nouveau nombre aléatoire. Il est valable cinq minutes
-   et une seule fois. Une réponse interceptée ne peut pas être réutilisée.
+   au plus et une seule fois. Une réponse interceptée ne peut pas être réutilisée.
 4. **Pas d’intégration dans d’autres sites.** La page du wallet ne peut pas être affichée à l’intérieur d’un autre site
    web. Personne ne peut ainsi superposer sa propre interface.
 5. **Pas dans les navigateurs d’autres applications.** Si le wallet détecte le navigateur intégré d’une application
@@ -77,17 +78,18 @@ jamais ces mots, ni par téléphone, ni par e-mail, chat ou support.
 
 ## Au quotidien
 
-Pour un nouveau wallet, l’utilisateur crée une passkey et la confirme. Ensuite, la passkey suffit pour l’ouvrir.
+Pour un nouveau wallet, l’utilisateur crée une passkey et la confirme. Ensuite, la passkey suffit pour l’ouvrir ; un
+wallet avec mot de passe demande en plus le mot de passe.
 
 ### Déroulement d’un paiement
 
-1. **Saisir (utilisateur) :** destinataire et montant, ainsi que les frais de réseau.
+1. **Saisir (utilisateur) :** destinataire et montant, ainsi que les frais de réseau, sous forme de niveau prédéfini ou de taux personnalisé.
 2. **Préparer (serveur wallet) :** le serveur assemble le paiement. Il ne peut pas le signer.
 3. **Vérifier (appareil) :** l’appareil compare le projet avec l’ordre. L’utilisateur voit le résumé et confirme.
 4. **Signer (appareil) :** ce n’est qu’à ce moment que l’appareil signe. Le serveur transmet le paiement terminé au
    réseau Bitcoin.
 
-À l’étape 3, l’appareil vérifie le destinataire, le montant, les frais et si le reste non dépensé, la monnaie, revient
+À l’étape 3, l’appareil vérifie le destinataire, le montant, que les frais ne dépassent pas le taux choisi, et si le reste non dépensé, la monnaie, revient
 au propre wallet de l’utilisateur. Si quelque chose diffère, il ne signe pas et rien n’est envoyé. L’appareil calcule
 aussi lui-même les adresses de réception et ne les reprend pas du serveur sans vérification. Un paiement envoyé que le
 réseau n’a pas encore confirmé peut dans certains cas être annulé. Là aussi, l’appareil vérifie que l’argent revient
@@ -101,8 +103,8 @@ au propre wallet de l’utilisateur.
 | Paiement avec le wallet ouvert   | L’utilisateur le confirme sur la page de vérification. Il n’y a pas de demande de passkey supplémentaire par paiement.                                                                                                                    |
 | Verrouillage automatique         | Après 15 minutes sans activité. La passkey est ensuite de nouveau nécessaire. Un paiement en cours peut retarder brièvement le verrouillage.                                                                                              |
 | Durée maximale d’une session     | 12 heures.                                                                                                                                                                                                                                |
-| Recharger la page                | Dans ces limites, le wallet reste ouvert. Pour cela, les 12 mots sont conservés dans le navigateur, chiffrés deux fois. Pour les ouvrir, il faut une clé de ce navigateur et une seconde, que le serveur ne remet que pour la session en cours. |
-| Déconnexion                      | Met fin à la session et supprime cette copie. Sur des appareils partagés, il faut toujours se déconnecter.                                                                                                                                |
+| Recharger ou nouvel onglet       | Dans ces limites, le wallet reste ouvert dans ce navigateur, même dans un nouvel onglet tant qu’aucun autre onglet ne le détient. Pour un wallet sans mot de passe, les 12 mots sont conservés à cet effet dans le navigateur, chiffrés deux fois. Pour les ouvrir, il faut une clé de ce navigateur et une seconde, que le serveur ne remet que pour la session en cours. Un wallet avec mot de passe ne conserve aucun mot dans le navigateur ; il s’ouvre avec le déverrouillage mémorisé sur l’appareil ou demande le mot de passe. |
+| Déconnexion                      | Verrouille le wallet, supprime cette copie et met fin à la session sur le serveur. Si cette requête n’atteint pas le serveur, la session y expire au plus tard après ses 12 heures. Sur des appareils partagés, il faut toujours se déconnecter.                                                                                                                                |
 | *Bloquer la clé d’accès*         | Possible dans les paramètres, et définitif. Toutes les sessions se terminent. S’il s’agit de la seule passkey, l’application avertit et demande une confirmation supplémentaire.                                                          |
 
 ## Récupération
@@ -110,14 +112,14 @@ au propre wallet de l’utilisateur.
 Les 12 mots de récupération sont la clé maîtresse. Ils ouvrent le wallet même si la passkey manque ou si DFX n’est pas
 joignable. La passkey et les mots sont les deux accès au wallet.
 
-- **Disponibles à tout moment.** Les mots se trouvent dans les paramètres du wallet ouvert, sous
-  *Exporter la phrase de récupération*. L’utilisateur confirme d’abord six avertissements de sécurité, puis sa
-  passkey.
+- **Disponibles à tout moment.** Les mots se trouvent dans le wallet ouvert, sous
+  *Paramètres → Exportation → Exporter la phrase de récupération*. L’utilisateur confirme d’abord six avertissements
+  de sécurité, puis sa passkey, ou son mot de passe pour un wallet avec mot de passe.
 - **Facultatif.** L’application n’exige pas de sauvegarde lors de la création et n’envoie pas de rappel. L’utilisateur
   décide lui-même si et quand il note les mots.
 - **Standard ouvert.** Les mots fonctionnent dans d’autres wallets Bitcoin. L’application cite comme exemples Sparrow,
   BlueWallet, Electrum et Blockstream App et indique les réglages nécessaires. Les étapes figurent dans le guide
-  [Ouvrir votre wallet DFX dans une autre application](./wallet-exit.md).
+  [Ouvrir votre wallet DFX dans une autre application](https://docs.dfx.swiss/fr/wallet-exit.html).
 - **Vérification possible.** Après avoir noté les mots, l’utilisateur peut se faire interroger sur quelques-uns d’entre
   eux pour vérifier qu’il les a correctement recopiés.
 
@@ -125,19 +127,20 @@ joignable. La passkey et les mots sont les deux accès au wallet.
 
 | Cas                                                   | Conséquence                                                                                                                                                                                                       |
 | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| l’appareil est perdu                                  | Pour se connecter, celui qui le trouve a besoin du visage, du doigt ou du code PIN de l’utilisateur. Que la passkey soit disponible sur un nouvel appareil dépend du fait que le gestionnaire de mots de passe la transfère vers d’autres appareils. Sinon, les 12 mots aident. |
+| l’appareil est perdu                                  | Tant qu’une session est en cours (12 heures au plus), le wallet s’ouvre de nouveau dans ce navigateur sans nouvelle confirmation. Ensuite, une connexion exige le visage, le doigt ou le code PIN de l’utilisateur, et pour un wallet avec mot de passe aussi le mot de passe, sauf si l’appareil a mémorisé le déverrouillage. Que la passkey soit disponible sur un nouvel appareil dépend du fait que le gestionnaire de mots de passe la transfère vers d’autres appareils. Sinon, les 12 mots aident. |
 | DFX n’est pas joignable                               | Les bitcoins se trouvent sur le réseau Bitcoin, pas chez DFX. Avec les mots notés, ils sont disponibles dans un autre wallet.                                                                                    |
 | quelqu’un vole la base de données du serveur wallet   | Elle contient des adresses et des clés publiques, mais aucun mot de récupération lisible et aucune clé privée.                                                                                                    |
 | quelqu’un apprend les 12 mots                         | Cette personne peut disposer de la totalité des fonds, même sans passkey.                                                                                                                                         |
-| la passkey et les mots sont perdus                    | Les fonds sont perdus. DFX ne peut restaurer ni l’une ni les autres.                                                                                                                                              |
+| la passkey et les mots sont perdus                    | Les fonds sont perdus. DFX ne peut restaurer ni l’une ni les autres. Seule une session encore ouverte permet encore de les envoyer vers un autre wallet.                                                                                                                                              |
 
 ### Cas particulier : wallet avec mot de passe
 
 Toutes les passkeys ne peuvent pas produire de clé de wallet. Dans ce cas, l’appareil génère les 12 mots au hasard et
 les chiffre avec un mot de passe personnel d’au moins 10 caractères. Le serveur ne conserve que la version chiffrée ;
 DFX ne connaît pas le mot de passe et ne peut pas le réinitialiser. Pour ouvrir le wallet, il faut la passkey et le mot
-de passe. Si l’utilisateur le souhaite, un appareil reste déverrouillé pendant 7 jours au plus ; la connexion avec la
-passkey reste nécessaire.
+de passe. Si l’utilisateur le souhaite, un appareil mémorise le déverrouillage pendant 7 jours au plus ; la
+connexion avec la passkey y suffit alors. Le verrouillage automatique et la durée maximale d’une session restent
+valables.
 
 ## Compte DFX et fonctions
 
@@ -160,13 +163,13 @@ déroulent dans l’application DFX, pas dans le wallet.
 
 | Domaine                  | Fonctions en production                                                                                                                   |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Envoyer et recevoir      | Bitcoin, avec frais de réseau au choix et saisie en bitcoins ou en monnaie. Les paiements non confirmés peuvent être annulés tant que le réseau le permet |
+| Envoyer et recevoir      | Bitcoin, avec frais de réseau au choix et saisie en bitcoins ou en monnaie. Les paiements non confirmés peuvent dans certains cas être annulés |
 | Acheter et vendre        | Par banque via DFX, sur les pages propres du wallet                                                                                       |
 | Affichage                | Solde avec sa contre-valeur en monnaie, historique, dernier état chargé aussi hors ligne                                                  |
 | Justificatifs et export  | Justificatifs de paiement en PDF, historique en CSV pour CoinTracking                                                                     |
 | Indépendance             | Mots de récupération et indications pour ouvrir le wallet en dehors de DFX                                                                |
 | Non disponible           | Autres blockchains, Lightning, import de wallets existants, hardware wallets                                                              |
-| Prérequis                | Navigateur prenant en charge les passkeys. Au moins iOS 18, iPadOS 18 ou Android 9                                                        |
+| Prérequis                | Navigateur prenant en charge les passkeys ; un navigateur qui signale ne pas prendre en charge l’extension PRF des passkeys est refusé. Au moins iOS 18, iPadOS 18 ou Android 9                                                        |
 
 ## Limites
 
@@ -176,7 +179,7 @@ déroulent dans l’application DFX, pas dans le wallet.
   sans modification.
 - **Le stockage de passkeys de l’utilisateur.** Quiconque a accès au gestionnaire de mots de passe et au déverrouillage
   de l’appareil peut aussi utiliser la passkey.
-- **Les paiements confirmés sont définitifs.** L’appareil s’assure que le paiement correspond à l’ordre. C’est à
+- **Un paiement confirmé ne peut plus être annulé.** L’appareil s’assure que le paiement correspond à l’ordre. C’est à
   l’utilisateur de vérifier que l’adresse saisie est la bonne.
 
 ## Résumé technique
