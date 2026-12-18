@@ -55,8 +55,9 @@ Eine nachgebaute Seite ist mit blossem Auge oft schwer zu erkennen. Beim Passkey
 nicht der Nutzer. Auf `app.dfx.swiss` bietet der Browser den Passkey nach der Bestätigung des Nutzers an, und die
 Anmeldung geht weiter. Auf einer Seite unter einer anderen Domain, auch wenn sie gleich aussieht, bietet der Browser den
 Passkey nicht an: Ohne Passkey gibt es keinen Schlüssel. Seiten unter Adressen unterhalb von `app.dfx.swiss`
-könnten ihn ebenfalls nutzen; einrichten kann sie nur DFX, der die Domain gehört. Auch dann bleibt der Passkey selbst
-auf dem Gerät: Der Browser gibt nur daraus abgeleitete Werte heraus. Der Server nimmt eine Anmeldung zudem nur von genau
+könnten ihn ebenfalls nutzen; einrichten kann sie nur DFX, der die Domain gehört. Der Code der Wallet legt fest, dass unterhalb von
+`app.dfx.swiss` nie eine Adresse Programmcode ausliefern darf, denn bei einer Wallet ohne Passwort genügt der Wert, den
+der Passkey für die Wallet liefert, um die 12 Wörter zu berechnen. Der Server nimmt eine Anmeldung zudem nur von genau
 `https://app.dfx.swiss` an.
 
 ### Wie die Bindung an DFX umgesetzt ist
@@ -82,21 +83,25 @@ nach diesen Wörtern, weder am Telefon noch per E-Mail, Chat oder Support.
 
 ## Im Alltag
 
-Für eine neue Wallet legt der Nutzer einen Passkey an und bestätigt ihn. Danach genügt der Passkey, um sie zu öffnen; eine
-Wallet mit Passwort braucht zusätzlich das Passwort.
+Für eine neue Wallet legt der Nutzer einen Passkey an und bestätigt ihn. Danach öffnet der Passkey die Wallet, sofern
+der Browser den PRF-Wert des Passkeys liefert; sonst bleibt sie in diesem Browser gesperrt, auch mit einem
+synchronisierten Passkey. Eine Wallet mit Passwort braucht diesen Wert nicht, sondern das Passwort, sofern das Gerät die
+Entsperrung nicht gemerkt hat.
 
 ### Wie eine Zahlung abläuft
 
-1. **Eingeben (Nutzer):** Empfänger und Betrag, dazu die Netzwerkgebühr als vorgegebene Stufe oder eigener Satz.
+1. **Eingeben (Nutzer):** Empfänger und Betrag. Die App wählt eine Netzwerkgebühr vor.
 2. **Vorbereiten (Wallet-Server):** Der Server stellt die Zahlung zusammen. Unterschreiben kann er sie nicht.
-3. **Prüfen (Gerät):** Das Gerät vergleicht den Entwurf mit dem Auftrag. Der Nutzer sieht die Zusammenfassung und
-   bestätigt.
+3. **Prüfen (Gerät):** Das Gerät vergleicht den Entwurf mit dem Auftrag. Der Nutzer sieht die Zusammenfassung, kann dort
+   die Netzwerkgebühr als vorgegebene Stufe oder eigenen Satz ändern und bestätigt. Nach einer Änderung bereitet der
+   Server die Zahlung neu vor.
 4. **Unterschreiben (Gerät):** Erst jetzt unterschreibt das Gerät. Der Server gibt die fertige Zahlung an das
    Bitcoin-Netzwerk weiter.
 
 In Schritt 3 prüft das Gerät Empfänger, Betrag, Gebühr und ob der nicht ausgegebene Rest, das Wechselgeld, an die
-eigene Wallet zurückgeht. Bei der Gebühr prüft es, dass der Satz zum gewählten passt und die Gesamtgebühr eine Grenze
-nicht überschreitet, die es selbst aus diesem Satz und der Grösse der Zahlung berechnet, einschliesslich unbestätigter
+eigene Wallet zurückgeht. Bei der Gebühr prüft es den Satz, den der Server meldet: Bei den Stufen Schnell und Normal darf er den Satz der
+Stufe nicht überschreiten, bei Ultra und einem eigenen Satz muss er genau stimmen. Zudem darf die Gesamtgebühr eine
+Grenze nicht überschreiten, die es selbst aus diesem Satz und der Grösse der Zahlung berechnet, einschliesslich unbestätigter
 Vorgängerzahlungen und eines kleinen, nicht ausgebbaren Rests, wo einer anfällt. Weicht etwas ab, unterschreibt es nicht, und es wird nichts gesendet. Auch die
 Empfangsadressen berechnet das Gerät selbst und übernimmt sie nicht ungeprüft vom Server. Eine gesendete Zahlung, die
 das Netzwerk noch nicht bestätigt hat, lässt sich unter Umständen stornieren. Auch dabei prüft das Gerät, dass das Geld
@@ -139,7 +144,7 @@ Passkey fehlt oder DFX nicht erreichbar ist. Die beiden Wege in die Wallet sind 
 
 | Fall                                              | Folge                                                                                                                                                                                              |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| das Gerät verloren geht                           | Innerhalb von 15 Minuten nach der letzten Aktivität und höchstens 12 Stunden nach der Anmeldung kann sich die Wallet in diesem Browser ohne neue Passkey-Bestätigung wieder öffnen; eine Wallet mit Passwort kann trotzdem nach dem Passwort fragen. Danach braucht eine Anmeldung Gesicht, Finger oder Geräte-PIN des Nutzers, bei einer Wallet mit Passwort zudem das Passwort, sofern das Gerät die Entsperrung nicht gemerkt hat. Ob der Passkey auf einem neuen Gerät wieder da ist, hängt davon ab, ob der Passwortmanager ihn auf andere Geräte überträgt. Sonst helfen die 12 Wörter. |
+| das Gerät verloren geht                           | Innerhalb von 15 Minuten nach der letzten Aktivität und höchstens 12 Stunden nach der Anmeldung kann sich die Wallet in diesem Browser ohne neue Passkey-Bestätigung wieder öffnen; eine Wallet mit Passwort kann trotzdem nach dem Passwort fragen. Danach braucht eine Anmeldung Gesicht, Finger oder Geräte-PIN des Nutzers, bei einer Wallet mit Passwort zudem das Passwort, sofern das Gerät die Entsperrung nicht gemerkt hat. Ob der Passkey die Wallet auf einem neuen Gerät öffnet, hängt davon ab, ob der Passwortmanager ihn auf andere Geräte überträgt und, bei einer Wallet ohne Passwort, ob der Browser dort seinen PRF-Wert liefert. Sonst helfen die 12 Wörter. |
 | DFX nicht erreichbar ist                          | Die Bitcoin liegen im Bitcoin-Netzwerk, nicht bei DFX. Mit den notierten Wörtern sind sie in einer anderen Wallet verfügbar.                                                                       |
 | jemand die Datenbank des Wallet-Servers stiehlt   | Darin stehen Adressen und öffentliche Schlüssel, aber keine lesbaren Wiederherstellungswörter und keine privaten Schlüssel.                                                                        |
 | jemand die 12 Wörter erfährt                      | Er kann über das gesamte Guthaben verfügen, auch ohne Passkey.                                                                                                                                     |

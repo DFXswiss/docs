@@ -55,8 +55,9 @@ Une copie d’un site est souvent difficile à reconnaître à l’œil nu. Avec
 vérifie l’adresse, et non l’utilisateur. Sur `app.dfx.swiss`, le navigateur propose la passkey après la confirmation
 de l’utilisateur, et la connexion se poursuit. Sur un site d’un autre domaine, même s’il a le même aspect, le navigateur ne
 propose pas la passkey : sans passkey, pas de clé. Des pages à des adresses situées sous `app.dfx.swiss`
-pourraient aussi l’utiliser ; seul DFX, à qui appartient le domaine, peut les créer. Même dans ce cas, la passkey
-elle-même reste sur l’appareil : le navigateur ne remet que des valeurs dérivées d’elle. De plus, le serveur n’accepte une connexion que depuis exactement
+pourraient aussi l’utiliser ; seul DFX, à qui appartient le domaine, peut les créer. Le code du wallet pose comme règle qu’aucune adresse
+sous `app.dfx.swiss` ne doit jamais servir de code de programme, car pour un wallet sans mot de passe, la valeur que la
+passkey fournit au wallet suffit à calculer les 12 mots. De plus, le serveur n’accepte une connexion que depuis exactement
 `https://app.dfx.swiss`.
 
 ### Comment le lien avec DFX est mis en œuvre
@@ -82,19 +83,24 @@ jamais ces mots, ni par téléphone, ni par e-mail, chat ou support.
 
 ## Au quotidien
 
-Pour un nouveau wallet, l’utilisateur crée une passkey et la confirme. Ensuite, la passkey suffit pour l’ouvrir ; un
-wallet avec mot de passe demande en plus le mot de passe.
+Pour un nouveau wallet, l’utilisateur crée une passkey et la confirme. Ensuite, la passkey ouvre le wallet, à condition
+que le navigateur fournisse la valeur PRF de la passkey ; sinon, le wallet reste verrouillé dans ce navigateur, même avec
+une passkey synchronisée. Un wallet avec mot de passe n’a pas besoin de cette valeur, mais du mot de passe, sauf si
+l’appareil a mémorisé le déverrouillage.
 
 ### Déroulement d’un paiement
 
-1. **Saisir (utilisateur) :** destinataire et montant, ainsi que les frais de réseau, sous forme de niveau prédéfini ou de taux personnalisé.
+1. **Saisir (utilisateur) :** destinataire et montant. L’application présélectionne des frais de réseau.
 2. **Préparer (serveur wallet) :** le serveur assemble le paiement. Il ne peut pas le signer.
-3. **Vérifier (appareil) :** l’appareil compare le projet avec l’ordre. L’utilisateur voit le résumé et confirme.
+3. **Vérifier (appareil) :** l’appareil compare le projet avec l’ordre. L’utilisateur voit le résumé, peut y modifier les frais de réseau, sous
+   forme de niveau prédéfini ou de taux personnalisé, et confirme. Après une modification, le serveur prépare de nouveau le
+   paiement.
 4. **Signer (appareil) :** ce n’est qu’à ce moment que l’appareil signe. Le serveur transmet le paiement terminé au
    réseau Bitcoin.
 
 À l’étape 3, l’appareil vérifie le destinataire, le montant, les frais et si le reste non dépensé, la monnaie, revient
-au propre wallet de l’utilisateur. Pour les frais, il vérifie que le taux correspond à celui choisi et que le total des
+au propre wallet de l’utilisateur. Pour les frais, il vérifie le taux indiqué par le serveur : pour les niveaux Rapide et Normal, il ne doit pas dépasser
+le taux du niveau, pour Ultra et un taux personnalisé, il doit correspondre exactement. Il vérifie aussi que le total des
 frais reste dans une limite qu’il calcule lui-même à partir de ce taux et de la taille du paiement, paiements parents non
 confirmés compris, plus un petit reste non dépensable le cas échéant. Si quelque chose diffère, il ne signe pas et rien n’est envoyé. L’appareil calcule
 aussi lui-même les adresses de réception et ne les reprend pas du serveur sans vérification. Un paiement envoyé que le
@@ -138,7 +144,7 @@ joignable. Les deux accès au wallet sont la passkey, pour un wallet avec mot de
 
 | Cas                                                   | Conséquence                                                                                                                                                                                                       |
 | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| l’appareil est perdu                                  | Dans les 15 minutes suivant la dernière activité et au plus 12 heures après la connexion, le wallet peut se rouvrir dans ce navigateur sans nouvelle confirmation de la passkey ; un wallet avec mot de passe peut tout de même demander le mot de passe. Ensuite, une connexion exige le visage, le doigt ou le code PIN de l’utilisateur, et pour un wallet avec mot de passe aussi le mot de passe, sauf si l’appareil a mémorisé le déverrouillage. Que la passkey soit disponible sur un nouvel appareil dépend du fait que le gestionnaire de mots de passe la transfère vers d’autres appareils. Sinon, les 12 mots aident. |
+| l’appareil est perdu                                  | Dans les 15 minutes suivant la dernière activité et au plus 12 heures après la connexion, le wallet peut se rouvrir dans ce navigateur sans nouvelle confirmation de la passkey ; un wallet avec mot de passe peut tout de même demander le mot de passe. Ensuite, une connexion exige le visage, le doigt ou le code PIN de l’utilisateur, et pour un wallet avec mot de passe aussi le mot de passe, sauf si l’appareil a mémorisé le déverrouillage. Que la passkey ouvre le wallet sur un nouvel appareil dépend du fait que le gestionnaire de mots de passe la transfère vers d’autres appareils et, pour un wallet sans mot de passe, que le navigateur y fournisse sa valeur PRF. Sinon, les 12 mots aident. |
 | DFX n’est pas joignable                               | Les bitcoins se trouvent sur le réseau Bitcoin, pas chez DFX. Avec les mots notés, ils sont disponibles dans un autre wallet.                                                                                    |
 | quelqu’un vole la base de données du serveur wallet   | Elle contient des adresses et des clés publiques, mais aucun mot de récupération lisible et aucune clé privée.                                                                                                    |
 | quelqu’un apprend les 12 mots                         | Cette personne peut disposer de la totalité des fonds, même sans passkey.                                                                                                                                         |

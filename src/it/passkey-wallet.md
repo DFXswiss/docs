@@ -55,8 +55,9 @@ Una copia di un sito è spesso difficile da riconoscere a occhio nudo. Con una p
 l’indirizzo, non l’utente. Su `app.dfx.swiss` il browser offre la passkey dopo la conferma dell’utente, e l’accesso
 prosegue. Su un sito di un altro dominio, anche se ha lo stesso aspetto, il browser non offre la passkey: senza passkey
 non c’è alcuna chiave. Anche pagine a indirizzi sotto `app.dfx.swiss` potrebbero usarla;
-solo DFX, a cui appartiene il dominio, può crearli. Anche in questo caso la passkey stessa resta sul dispositivo: il
-browser consegna solo valori derivati da essa. Inoltre il server accetta un accesso solo esattamente da `https://app.dfx.swiss`.
+solo DFX, a cui appartiene il dominio, può crearli. Il codice del wallet stabilisce che nessun indirizzo sotto
+`app.dfx.swiss` possa mai fornire codice di programma, perché per un wallet senza password il valore che la passkey
+fornisce al wallet basta per calcolare le 12 parole. Inoltre il server accetta un accesso solo esattamente da `https://app.dfx.swiss`.
 
 ### Come è realizzato il legame con DFX
 
@@ -81,19 +82,23 @@ per telefono, né per e-mail, chat o supporto.
 
 ## Nell’uso quotidiano
 
-Per un nuovo wallet l’utente crea una passkey e la conferma. In seguito basta la passkey per aprirlo; un wallet
-con password richiede anche la password.
+Per un nuovo wallet l’utente crea una passkey e la conferma. In seguito la passkey apre il wallet, a condizione che il
+browser fornisca il valore PRF della passkey; altrimenti il wallet resta bloccato in quel browser, anche con una passkey
+sincronizzata. Un wallet con password non ha bisogno di questo valore, ma della password, a meno che il dispositivo non
+abbia memorizzato lo sblocco.
 
 ### Come si svolge un pagamento
 
-1. **Inserire (utente):** destinatario e importo, oltre alla commissione di rete, come livello predefinito o tasso personalizzato.
+1. **Inserire (utente):** destinatario e importo. L’app preseleziona una commissione di rete.
 2. **Preparare (server wallet):** il server compone il pagamento. Non può firmarlo.
-3. **Verificare (dispositivo):** il dispositivo confronta la bozza con l’ordine. L’utente vede il riepilogo e conferma.
+3. **Verificare (dispositivo):** il dispositivo confronta la bozza con l’ordine. L’utente vede il riepilogo, lì può modificare la commissione di rete,
+   come livello predefinito o tasso personalizzato, e conferma. Dopo una modifica il server prepara di nuovo il pagamento.
 4. **Firmare (dispositivo):** solo ora il dispositivo firma. Il server inoltra il pagamento finito alla rete Bitcoin.
 
 Nel passo 3 il dispositivo verifica destinatario, importo, commissione e se l’importo non speso, il resto, torna al
-wallet dell’utente. Per la commissione verifica che il tasso corrisponda a quello scelto e che la commissione totale
-resti entro un limite che calcola da sé a partire da questo tasso e dalla dimensione del pagamento, compresi i pagamenti
+wallet dell’utente. Per la commissione verifica il tasso indicato dal server: per i livelli Veloce e Normale non deve superare il tasso
+del livello, per Ultra e un tasso personalizzato deve corrispondere esattamente. Verifica inoltre che la commissione
+totale resti entro un limite che calcola da sé a partire da questo tasso e dalla dimensione del pagamento, compresi i pagamenti
 precedenti non confermati, più un piccolo resto non spendibile se presente. Se qualcosa non corrisponde, non firma e non viene inviato nulla. Anche gli
 indirizzi di ricezione il dispositivo li calcola da sé e non li accetta dal server senza verifica. Un pagamento inviato
 che la rete non ha ancora confermato può in alcuni casi essere annullato. Anche in questo caso il dispositivo verifica
@@ -136,7 +141,7 @@ raggiungibile. Le due vie d’accesso al wallet sono la passkey, per un wallet c
 
 | Caso                                               | Conseguenza                                                                                                                                                                                                 |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| il dispositivo va perso                            | Entro 15 minuti dall’ultima attività e al massimo 12 ore dopo l’accesso, il wallet può riaprirsi in questo browser senza nuova conferma della passkey; un wallet con password può comunque chiedere la password. Poi un accesso richiede il volto, il dito o il PIN del dispositivo dell’utente, e per un wallet con password anche la password, a meno che il dispositivo non abbia memorizzato lo sblocco. Se la passkey sia disponibile su un nuovo dispositivo dipende dal fatto che il gestore di password la trasferisca su altri dispositivi. Altrimenti aiutano le 12 parole. |
+| il dispositivo va perso                            | Entro 15 minuti dall’ultima attività e al massimo 12 ore dopo l’accesso, il wallet può riaprirsi in questo browser senza nuova conferma della passkey; un wallet con password può comunque chiedere la password. Poi un accesso richiede il volto, il dito o il PIN del dispositivo dell’utente, e per un wallet con password anche la password, a meno che il dispositivo non abbia memorizzato lo sblocco. Se la passkey apra il wallet su un nuovo dispositivo dipende dal fatto che il gestore di password la trasferisca su altri dispositivi e, per un wallet senza password, che il browser lì fornisca il suo valore PRF. Altrimenti aiutano le 12 parole. |
 | DFX non è raggiungibile                            | I bitcoin si trovano sulla rete Bitcoin, non presso DFX. Con le parole annotate sono disponibili in un altro wallet.                                                                                        |
 | qualcuno ruba la banca dati del server wallet      | Contiene indirizzi e chiavi pubbliche, ma nessuna parola di recupero leggibile e nessuna chiave privata.                                                                                                    |
 | qualcuno viene a conoscenza delle 12 parole        | Quella persona può disporre di tutti i fondi, anche senza passkey.                                                                                                                                          |

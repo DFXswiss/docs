@@ -55,8 +55,9 @@ A copied page is often hard to spot with the naked eye. With a passkey, it is th
 address, not the user. On `app.dfx.swiss`, the browser offers the passkey after the user confirms, and the
 sign-in goes ahead. On a page at another domain, even one that looks the same, the browser does not offer the passkey: without
 the passkey there is no key. Pages at addresses below `app.dfx.swiss` could also use
-it; only DFX, which owns the domain, can set them up. Even then the passkey itself stays on the device: the browser
-hands over only values derived from it. The server also accepts a sign-in only from exactly `https://app.dfx.swiss`.
+it; only DFX, which owns the domain, can set them up. The wallet's code sets the rule that no address below
+`app.dfx.swiss` may ever serve program code, because for a wallet without a password the value the passkey returns
+for the wallet is enough to calculate the 12 words. The server also accepts a sign-in only from exactly `https://app.dfx.swiss`.
 
 ### How the wallet is tied to DFX
 
@@ -81,20 +82,23 @@ phone, e-mail, chat or support.
 
 ## Everyday use
 
-To create a new wallet, the user creates a passkey and confirms it. From then on, the passkey is enough to open the
-wallet; a wallet with a password also needs the password.
+To create a new wallet, the user creates a passkey and confirms it. From then on, the passkey opens the wallet,
+provided the browser returns the passkey's PRF value; otherwise the wallet stays locked in that browser, even with a
+synchronised passkey. A wallet with a password does not need this value; it needs the password, unless this device
+remembers the unlock.
 
 ### How a payment works
 
-1. **Enter (user):** recipient and amount, and the network fee, as a preset level or a custom rate.
+1. **Enter (user):** recipient and amount. The app preselects a network fee.
 2. **Prepare (wallet server):** the server puts the payment together. It cannot sign it.
-3. **Check (device):** the device compares the draft with the request. The user sees the summary and confirms.
+3. **Check (device):** the device compares the draft with the request. The user sees the summary, can change the network fee there, as a
+   preset level or a custom rate, and confirms. After a change, the server prepares the payment again.
 4. **Sign (device):** only now does the device sign. The server passes the finished payment on to the Bitcoin
    network.
 
 In step 3, the device checks the recipient, the amount, the fee and whether the unspent remainder, the change,
-returns to the user's own wallet. For the fee, it checks that the rate fits the one the user chose and that the total
-fee stays within a limit it calculates itself from this rate and the size of the payment, including unconfirmed parent
+returns to the user's own wallet. For the fee, it checks the rate the server reports: for the Fast and Normal levels it must not exceed the
+level's rate, for Ultra and a custom rate it must match exactly. It also checks that the total fee stays within a limit it calculates itself from this rate and the size of the payment, including unconfirmed parent
 payments, plus a small unspendable remainder where one occurs. If anything differs, it does not sign and nothing is sent. The device also
 calculates receiving addresses itself and does not accept them unchecked from the server. A payment that the network
 has not yet confirmed can be cancelled in some cases. Here too, the device checks that the money returns to the
@@ -136,7 +140,7 @@ reached. The two ways into the wallet are the passkey, for a wallet with a passw
 
 | Case                                     | Consequence                                                                                                                                                                                   |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the device is lost                       | Within 15 minutes of the last activity and at most 12 hours after sign-in, the wallet can open again in this browser without a new passkey confirmation; a wallet with a password may still ask for the password. After that, signing in needs the user's face, finger or device PIN, and for a wallet with a password also the password, unless this device remembers the unlock. Whether the passkey is available on a new device depends on whether the password manager carries it over to other devices. Otherwise the 12 words help. |
+| the device is lost                       | Within 15 minutes of the last activity and at most 12 hours after sign-in, the wallet can open again in this browser without a new passkey confirmation; a wallet with a password may still ask for the password. After that, signing in needs the user's face, finger or device PIN, and for a wallet with a password also the password, unless this device remembers the unlock. Whether the passkey opens the wallet on a new device depends on whether the password manager carries it over to other devices and, for a wallet without a password, whether the browser there returns its PRF value. Otherwise the 12 words help. |
 | DFX cannot be reached                    | The bitcoin are on the Bitcoin network, not with DFX. With the words written down, they are available in another wallet.                                                                     |
 | someone steals the wallet server's database | It contains addresses and public keys, but no readable recovery words and no private keys.                                                                                                |
 | someone learns the 12 words              | That person can spend all the funds, even without the passkey.                                                                                                                                |
