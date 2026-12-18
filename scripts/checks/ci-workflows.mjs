@@ -49,43 +49,19 @@ export const MAX_SAMPLE = 20;
 // time of a run is the length of the union of the start-to-end intervals of its successful jobs, so queue time and gaps
 // between jobs are not counted and parallel jobs are not counted twice. Cancelled, failed and all-skipped runs do not
 // count. The mean is the arithmetic mean of these active times; an empty sample shows `—`.
-// Counts: a38-guard.yml 20, a38-pr-event.yml 5, auto-release-pr.yaml 9, dev.yaml 7, main-from-develop.yml 4,
-// prd.yaml 0 (disabled, no run in the window). The oldest auto-release-pr.yaml run (44224828048) is a workflow_dispatch
-// run from another branch with another job; it is part of the measurement as delivered, and without it the cell would
-// show the same 00:07 (53 / 8 seconds).
+// Counts: auto-release-pr.yaml 9, dev.yaml 7, main-from-develop.yml 4, prd.yaml 0 (disabled, no run in the window).
+// The oldest auto-release-pr.yaml run (44224828048) is a workflow_dispatch run from another branch with another job; it
+// is part of the measurement as delivered, and without it the cell would show the same 00:07 (53 / 8 seconds).
 // Reproduce: repeat the queries with the same filters and cutoff; later runs change the sample, so a new measurement
-// replaces a whole entry here, and the table cell follows. Limits: the samples are small (n below 20 for all but the
-// guard), runner speed varies between runs, and the mean is no limit and no estimate of one run.
+// replaces a whole entry here, and the table cell follows. Limits: the samples are small (n below 20), runner speed
+// varies between runs, and the mean is no limit and no estimate of one run.
+//
+// The repository runs no A38 guard workflow: the Hub of agent.dfx.swiss judges A38 with the check run agent/approval
+// (ADR-871 section 7 phase 3 of DFXswiss/agent), so neither a38-guard.yml ("dfx pr guard") nor a38-pr-event.yml
+// ("a38 pr event") exists, and no workflow_run lists either name (RETIRED).
+export const RETIRED = { files: ['a38-guard.yml', 'a38-pr-event.yml'], names: ['dfx pr guard', 'a38 pr event'] };
+
 export const SAMPLES = {
-  'a38-guard.yml': [
-    [50166643159, 'workflow_run', 16],
-    [50166147847, 'issue_comment', 33],
-    [50164684276, 'issue_comment', 21],
-    [50159640366, 'schedule', 18],
-    [50108630478, 'workflow_run', 13],
-    [50108326320, 'issue_comment', 16],
-    [50107534654, 'schedule', 38],
-    [50107236474, 'issue_comment', 34],
-    [50106284454, 'issue_comment', 28],
-    [50105999841, 'issue_comment', 35],
-    [50033140836, 'schedule', 23],
-    [49966433203, 'schedule', 18],
-    [49924627424, 'schedule', 16],
-    [49832645596, 'schedule', 26],
-    [49769939185, 'workflow_run', 20],
-    [49749514243, 'issue_comment', 31],
-    [49749263819, 'issue_comment', 25],
-    [49748270236, 'workflow_run', 18],
-    [49714306704, 'schedule', 36],
-    [49677242295, 'issue_comment', 30],
-  ],
-  'a38-pr-event.yml': [
-    [50166617235, 'pull_request', 3],
-    [50108463888, 'pull_request', 2],
-    [49769913311, 'pull_request', 3],
-    [49748249539, 'pull_request', 3],
-    [49010136717, 'pull_request', 2],
-  ],
   'auto-release-pr.yaml': [
     [50166605676, 'push', 4],
     [50108449559, 'push', 6],
@@ -125,8 +101,6 @@ export const DYNAMIC = {};
 
 // The canonical branch cells and the digest (digestOf) of every workflow file.
 export const WORKFLOWS = {
-  'a38-guard.yml': { ...cells(NONE, NONE, 'schedule + comment + CI run'), digest: 'e602742101c52710' },
-  'a38-pr-event.yml': { ...cells('release PR', NONE, NONE), digest: 'b5337f4066f6621d' },
   'auto-release-pr.yaml': { ...cells(NONE, NONE, 'push'), digest: 'b2045aa0e588d830' },
   'dev.yaml': { ...cells(NONE, NONE, 'push'), digest: '1733629986babd6d' },
   'main-from-develop.yml': { ...cells('PR', NONE, NONE), digest: '839d69e54206e107' },
@@ -352,6 +326,20 @@ function filesOf(cell, dynamic) {
   if (STATUS_WORDS.test(cell.replace(/\]\([^)]*\)/g, ']')))
     return { error: `"${cell}" names a status; the branch cells say it` };
   return { files: links.map((l) => l.slice('../.github/workflows/'.length)) };
+}
+
+// The errors of a retired guard workflow: a RETIRED file under .github/workflows, or a workflow_run trigger that lists
+// a RETIRED workflow name.
+export function checkRetired(files) {
+  const errors = [];
+  for (const file of RETIRED.files) if (file in files) errors.push(`${file} is retired and must not exist`);
+  for (const [file, doc] of Object.entries(files)) {
+    const listed = eventsOf(doc?.on).workflow_run?.workflows ?? [];
+    for (const name of RETIRED.names) {
+      if (listed.includes(name)) errors.push(`${file}: workflow_run lists the retired workflow "${name}"`);
+    }
+  }
+  return errors;
 }
 
 // files: { '<file name>': <parsed YAML> } of every *.yml and *.yaml under .github/workflows.
