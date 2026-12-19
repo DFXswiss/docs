@@ -51,10 +51,8 @@ test('the recorded totals, before and after the guard workflows were retired, an
     'pull_request main ed56550a': 0,
     'push main 6a957675': 0,
   });
-  assert.deepEqual(heldRuns(), [
-    'ed56550a main-from-develop.yml 50356034724',
-    'ed56550a main-from-develop.yml 50356034724',
-  ]);
+  // the held run of #172 belongs to the push to develop and to the pull request event into main; listed once
+  assert.deepEqual(heldRuns(), ['ed56550a main-from-develop.yml 50356034724']);
 });
 
 test('every existing branch needs a measured push and pull request update', () => {

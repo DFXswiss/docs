@@ -11,7 +11,7 @@ into them. The [workflow table](ci-workflows.md) shows which workflows can start
 | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------: |
 | Push to `develop` [ed56550](https://github.com/DFXswiss/docs/commit/ed56550ae6fbfc8b3a305ca6d32fa1604ced439a) | DEV deploy 48, Auto release PR 7; release PR #172 opened, its run held    |        55 s |
 | Push to `develop` [11d1b7f](https://github.com/DFXswiss/docs/commit/11d1b7fab140260c49b85eeafaf2dc5caca48a97) | DEV deploy 41, Auto release PR 10, Main source branch 4 (release PR #163) |        55 s |
-| Release pull request #172 opened into `main`                                                                  | Main source branch held, no job                                           |         0 s |
+| Release pull request #172 opened (by Auto release PR after ed56550)                                           | Main source branch held, no job                                           |         0 s |
 | Update of a feature pull request into `develop` (#170, head 9cfa1a5)                                          | none                                                                      |         0 s |
 | Push to `main` (head 6a95767)                                                                                 | none; PRD deploy is disabled on GitHub                                    |         0 s |
 
@@ -29,8 +29,8 @@ the release pull request starts the same single job again.
 when a measurement is unknown or incomplete, and when a workflow starts on a trigger that no recorded change covers.
 A job counts zero only when it completed as skipped or cancelled with `runner_id` 0. Any other job without a runner,
 start or end time is unknown and fails, as do a job without an ID or a final status, a job page short of the run's
-job count and a repeated job ID with other fields. An update of the release pull request into `main` without a push
-to `develop` (opened, edited, labeled) is its own change. Each
+job count and a repeated job ID with other fields. A pull request event into `main` (opened, reopened, edited, labeled) is
+also recorded as a change of its own, including one a push to `develop` caused. Each
 recorded change must hold a run of every workflow its kind starts. There are three exceptions. A held run counts as
 recorded. A retired workflow's run counts only toward the earlier total. A workflow that did not start for that
 change, for example the release pull request check when none was open, is named in `absent` with the reason.

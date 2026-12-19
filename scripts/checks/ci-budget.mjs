@@ -4,7 +4,8 @@
 // The scope is the branches this repository has, develop and main (no staging): every push to them with the release
 // pull request develop -> main and all automatic follow-ups, and the default checks of a pull request update into
 // them. CHANGES records real changes of each kind: a push to develop (which also updates an open release pull request
-// develop -> main), an update of a feature pull request into develop and a push to main. Each run is the first attempt
+// develop -> main), an update of a feature pull request into develop, a pull request event into main (recorded on its
+// own as well) and a push to main. Each run is the first attempt
 // of an automatic run of that change, with every job of all pages of GET
 // /repos/DFXswiss/docs/actions/runs/<id>/attempts/1/jobs (read 2026-12-19) and its total_count (jobCount). A job
 // keeps the API's id, status, conclusion, runner_id, started_at and completed_at. totalOf() fails instead of guessing:
@@ -39,7 +40,8 @@ export const KINDS = {
     ['develop', 'PR'],
     ['develop', 'PR after Review 1'],
   ],
-  // an update of a pull request into main without a push to develop: opened, reopened, edited, labeled
+  // a pull request event into main (opened, reopened, edited, labeled), recorded on its own, also when a push to
+  // develop caused it, as #172 opened by Auto release PR
   'pull_request main': [
     ['main', 'PR'],
     ['main', 'release PR'],
@@ -230,7 +232,10 @@ export function budgetErrors(changes = CHANGES, after = true, budget = BUDGET_SE
 
 /** The runs held for approval: no runner time, and no passed check. */
 export function heldRuns(changes = CHANGES) {
-  return changes.flatMap((c) => c.runs.filter((r) => r.held).map((r) => `${c.sha.slice(0, 8)} ${r.file} ${r.id}`));
+  const held = changes.flatMap((c) =>
+    c.runs.filter((r) => r.held).map((r) => `${c.sha.slice(0, 8)} ${r.file} ${r.id}`),
+  );
+  return [...new Set(held)];
 }
 
 // The workflow files WORKFLOWS lets start automatically for a change kind.
