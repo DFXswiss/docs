@@ -11,6 +11,7 @@ into them. The [workflow table](ci-workflows.md) shows which workflows can start
 | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------: |
 | Push to `develop` [ed56550](https://github.com/DFXswiss/docs/commit/ed56550ae6fbfc8b3a305ca6d32fa1604ced439a) | DEV deploy 48, Auto release PR 7; release PR #172 opened, its run held    |        55 s |
 | Push to `develop` [11d1b7f](https://github.com/DFXswiss/docs/commit/11d1b7fab140260c49b85eeafaf2dc5caca48a97) | DEV deploy 41, Auto release PR 10, Main source branch 4 (release PR #163) |        55 s |
+| Release pull request #172 opened into `main`                                                                  | Main source branch held, no job                                           |         0 s |
 | Update of a feature pull request into `develop` (#170, head 9cfa1a5)                                          | none                                                                      |         0 s |
 | Push to `main` (head 6a95767)                                                                                 | none; PRD deploy is disabled on GitHub                                    |         0 s |
 
@@ -26,8 +27,10 @@ the release pull request starts the same single job again.
 
 [ci-budget.mjs](../scripts/checks/ci-budget.mjs) records these changes. Its tests fail when a change exceeds 600 s,
 when a measurement is unknown or incomplete, and when a workflow starts on a trigger that no recorded change covers.
-A job counts zero only when it completed as skipped, or as cancelled before a runner was assigned. A job without an
-ID or a final status, a job page short of the run's job count and a repeated job ID with other fields all fail. Each
+A job counts zero only when it completed as skipped or cancelled with `runner_id` 0. Any other job without a runner,
+start or end time is unknown and fails, as do a job without an ID or a final status, a job page short of the run's
+job count and a repeated job ID with other fields. An update of the release pull request into `main` without a push
+to `develop` (opened, edited, labeled) is its own change. Each
 recorded change must hold a run of every workflow its kind starts. There are three exceptions. A held run counts as
 recorded. A retired workflow's run counts only toward the earlier total. A workflow that did not start for that
 change, for example the release pull request check when none was open, is named in `absent` with the reason.
@@ -38,7 +41,7 @@ A recorded total is the measurement of one change, not a limit for every change.
 1. Identify the change by branch, SHA and time. Include every automatic follow-up, matching the pull request number,
    head, base and event. A SHA alone can include unrelated runs. Count a shared run only once.
 2. Fetch all pages of jobs for the first attempt of each automatic run. Count each job ID once. Include failures and
-   time spent before cancellation. Queue time, skipped jobs and jobs without a runner contribute zero. Report
+   time spent before cancellation. Queue time contributes zero, as do skipped jobs and jobs cancelled with `runner_id` 0. Any other job without a runner, start or end time is unknown: report it, never count it as zero. Report
    unfinished work as partial. List manual runs and retries (attempt 2 and later) separately.
 3. Sum each assigned job's `completed_at - started_at` in seconds, including overlaps, and compare the sum with 600.
    Do not use the per-workflow means of the workflow table as evidence.
@@ -46,12 +49,19 @@ A recorded total is the measurement of one change, not a limit for every change.
 ```bash
 set -euo pipefail
 for run in 50355869511 50355869423 50356034724; do
-  gh api --paginate "repos/DFXswiss/docs/actions/runs/$run/attempts/1/jobs?per_page=100" --jq '.jobs[]' || exit 1
+  gh api --paginate "repos/DFXswiss/docs/actions/runs/$run/attempts/1/jobs?per_page=100" |
+    jq -s --arg run "$run" '{run: $run, count: .[0].total_count, jobs: (map(.jobs) | add)}' || exit 1
 done | jq -s '
-  unique_by(.id)
-  | if any(.status != "completed") then error("incomplete jobs") else . end
-  | map(select(.conclusion != "skipped" and (.runner_id // 0) > 0))
-  | map((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601))
+  map((.jobs | map(.id) | unique | length) as $n
+    | if $n != .count then error("run \(.run): \($n) of \(.count) jobs") else .jobs end)
+  | add // []
+  | group_by(.id)
+  | map(if (unique | length) > 1 then error("job \(.[0].id) conflicts") else .[0] end)
+  | map(if .status != "completed" then error("job \(.id) is not final")
+      elif (.conclusion == "skipped" or .conclusion == "cancelled") and .runner_id == 0 then 0
+      elif (.runner_id // 0) > 0 and .started_at and .completed_at
+      then (.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)
+      else error("job \(.id) has no runner evidence") end)
   | add // 0'
 ```
 

@@ -27,7 +27,12 @@ test('every recorded change of develop and main keeps 600 runner-seconds', () =>
   assert.equal(BUDGET_SECONDS, 600);
   assert.deepEqual(budgetErrors(), []);
   assert.deepEqual([...EXISTING_BRANCHES].sort(), ['develop', 'main']);
-  assert.deepEqual(Object.keys(KINDS).sort(), ['pull_request develop', 'push develop', 'push main']);
+  assert.deepEqual(Object.keys(KINDS).sort(), [
+    'pull_request develop',
+    'pull_request main',
+    'push develop',
+    'push main',
+  ]);
 });
 
 test('the recorded totals, before and after the guard workflows were retired, and the held run', () => {
@@ -36,15 +41,33 @@ test('the recorded totals, before and after the guard workflows were retired, an
     'push develop ed56550a': 55,
     'push develop 11d1b7fa': 78,
     'pull_request develop 9cfa1a53': 0,
+    'pull_request main ed56550a': 0,
     'push main 6a957675': 0,
   });
   assert.deepEqual(totals(true), {
     'push develop ed56550a': 55,
     'push develop 11d1b7fa': 55,
     'pull_request develop 9cfa1a53': 0,
+    'pull_request main ed56550a': 0,
     'push main 6a957675': 0,
   });
-  assert.deepEqual(heldRuns(), ['ed56550a main-from-develop.yml 50356034724']);
+  assert.deepEqual(heldRuns(), [
+    'ed56550a main-from-develop.yml 50356034724',
+    'ed56550a main-from-develop.yml 50356034724',
+  ]);
+});
+
+test('every existing branch needs a measured push and pull request update', () => {
+  const { 'pull_request main': _, ...noMainPr } = KINDS;
+  const changes = CHANGES.filter((c) => c.kind !== 'pull_request main');
+  has(
+    coverageErrors(changes, WORKFLOWS, EXISTING_BRANCHES, noMainPr),
+    'branch main has no measured pull request update',
+  );
+  has(coverageErrors(CHANGES.filter((c) => c.kind !== 'pull_request main')), 'no recorded change of pull_request main');
+  // the release pull request check must be recorded for an update into main on its own
+  const dropped = CHANGES.map((c) => (c.kind === 'pull_request main' ? { ...c, runs: [] } : c));
+  has(coverageErrors(dropped), 'pull_request main ed56550a: no recorded run of main-from-develop.yml');
 });
 
 test('the recorded runs match the triggers of every workflow', () => {
@@ -55,6 +78,7 @@ test('the recorded runs match the triggers of every workflow', () => {
     'main-from-develop.yml',
   ]);
   assert.deepEqual([...expectedFiles('pull_request develop')], []);
+  assert.deepEqual([...expectedFiles('pull_request main')], ['main-from-develop.yml']);
   assert.deepEqual([...expectedFiles('push main')], []);
 });
 
@@ -142,6 +166,7 @@ test('zero only for a completed skipped job or a job cancelled before a runner',
   // no runner evidence is unknown, never zero
   for (const patch of [
     { runnerId: 0 },
+    { conclusion: 'skipped', runnerId: null, startedAt: null, completedAt: null },
     { runnerId: null },
     { runnerId: undefined },
     { conclusion: 'cancelled', runnerId: null },

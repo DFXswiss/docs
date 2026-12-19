@@ -9,7 +9,7 @@
 // /repos/DFXswiss/docs/actions/runs/<id>/attempts/1/jobs (read 2026-12-19) and its total_count (jobCount). A job
 // keeps the API's id, status, conclusion, runner_id, started_at and completed_at. totalOf() fails instead of guessing:
 // - a job without a positive integer id, or one whose status is not completed, is unknown;
-// - a job counts 0 only when it completed as skipped, or as cancelled with runner_id 0 (cancelled before a runner);
+// - a job counts 0 only when it completed as skipped or cancelled with runner_id 0 (no runner was assigned);
 //   every other job needs a runner_id and both times and counts completed_at - started_at, parallel jobs added;
 // - a job ID twice with the same fields counts once, with other fields it conflicts; a run whose distinct job IDs are
 //   fewer than its jobCount misses a page, so a repeated job never stands in for a missing one;
@@ -22,7 +22,7 @@
 // change's kind must have a run in that change (a held run counts as recorded), unless the change names it in `absent`
 // with the reason; a run of a retired workflow (RETIRED of ci-workflows.mjs) counts before, never after; every other
 // run must be a workflow its kind starts. A new trigger, branch or event label thus fails until it is measured.
-import { DEFAULT_BRANCH, EXISTING_BRANCHES, RETIRED, WORKFLOWS } from './ci-workflows.mjs';
+import { EXISTING_BRANCHES, RETIRED, WORKFLOWS } from './ci-workflows.mjs';
 
 export const BUDGET_SECONDS = 600;
 
@@ -38,6 +38,11 @@ export const KINDS = {
   'pull_request develop': [
     ['develop', 'PR'],
     ['develop', 'PR after Review 1'],
+  ],
+  // an update of a pull request into main without a push to develop: opened, reopened, edited, labeled
+  'pull_request main': [
+    ['main', 'PR'],
+    ['main', 'release PR'],
   ],
   'push main': [['main', 'push']],
 };
@@ -139,6 +144,22 @@ export const CHANGES = [
     runs: [],
   },
   {
+    kind: 'pull_request main',
+    sha: 'ed56550ae6fbfc8b3a305ca6d32fa1604ced439a',
+    what: 'release pull request #172 opened with GITHUB_TOKEN: its run waits for approval and has no job',
+    runs: [
+      {
+        id: 50356034724,
+        file: 'main-from-develop.yml',
+        event: 'pull_request',
+        attempt: 1,
+        held: 'action_required',
+        jobCount: 0,
+        jobs: [],
+      },
+    ],
+  },
+  {
     kind: 'push main',
     sha: '6a957675bead266da7a0dcba196ac0a19dbb5e3c',
     what: 'head of main after the release merge: no check run; PRD deploy is disabled, the last main run is of 2026-09-04',
@@ -152,8 +173,7 @@ const sameJob = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function secondsOf(at, j) {
   if (j.status !== 'completed') throw new Error(`${at} job ${j.id} is ${j.status ?? 'without status'}, not final`);
   const assigned = Number.isSafeInteger(j.runnerId) && j.runnerId > 0;
-  if (j.conclusion === 'skipped' && !assigned) return 0;
-  if (j.conclusion === 'cancelled' && j.runnerId === 0) return 0;
+  if ((j.conclusion === 'skipped' || j.conclusion === 'cancelled') && j.runnerId === 0) return 0;
   const start = Date.parse(j.startedAt ?? '');
   const end = Date.parse(j.completedAt ?? '');
   if (!assigned || !Number.isFinite(start) || !Number.isFinite(end) || end < start) {
@@ -214,10 +234,10 @@ export function heldRuns(changes = CHANGES) {
 }
 
 // The workflow files WORKFLOWS lets start automatically for a change kind.
-export function expectedFiles(kind, workflows = WORKFLOWS) {
+export function expectedFiles(kind, workflows = WORKFLOWS, kinds = KINDS) {
   const files = new Set();
   for (const [file, entry] of Object.entries(workflows)) {
-    for (const [branch, label] of KINDS[kind]) {
+    for (const [branch, label] of kinds[kind]) {
       if (entry[branch] !== '—' && entry[branch].split(' + ').includes(label)) files.add(file);
     }
   }
@@ -225,9 +245,9 @@ export function expectedFiles(kind, workflows = WORKFLOWS) {
 }
 
 /** The trigger errors: a cell no change kind measures, or a recorded change whose runs do not match its cells. */
-export function coverageErrors(changes = CHANGES, workflows = WORKFLOWS, branches = EXISTING_BRANCHES) {
+export function coverageErrors(changes = CHANGES, workflows = WORKFLOWS, branches = EXISTING_BRANCHES, kinds = KINDS) {
   const errors = [];
-  const measured = new Set(Object.values(KINDS).flatMap((pairs) => pairs.map(([b, l]) => `${b}|${l}`)));
+  const measured = new Set(Object.values(kinds).flatMap((pairs) => pairs.map(([b, l]) => `${b}|${l}`)));
   for (const [file, entry] of Object.entries(workflows)) {
     for (const branch of ['main', 'staging', 'develop']) {
       if (entry[branch] === '—') continue;
@@ -237,19 +257,19 @@ export function coverageErrors(changes = CHANGES, workflows = WORKFLOWS, branche
     }
   }
   for (const branch of branches) {
-    if (!(`push ${branch}` in KINDS)) errors.push(`branch ${branch} has no measured push`);
+    if (!(`push ${branch}` in kinds)) errors.push(`branch ${branch} has no measured push`);
+    if (!(`pull_request ${branch}` in kinds)) errors.push(`branch ${branch} has no measured pull request update`);
   }
-  if (!(`pull_request ${DEFAULT_BRANCH}` in KINDS)) errors.push('no measured pull request update');
-  for (const kind of Object.keys(KINDS)) {
+  for (const kind of Object.keys(kinds)) {
     if (!changes.some((c) => c.kind === kind)) errors.push(`no recorded change of ${kind}`);
   }
   for (const change of changes) {
     const at = `${change.kind} ${change.sha.slice(0, 8)}`;
-    if (!(change.kind in KINDS)) {
+    if (!(change.kind in kinds)) {
       errors.push(`${at}: unknown change kind`);
       continue;
     }
-    const want = expectedFiles(change.kind, workflows);
+    const want = expectedFiles(change.kind, workflows, kinds);
     const absent = change.absent ?? {};
     const got = new Set(change.runs.map((r) => r.file).filter((f) => !retiredFile(f)));
     for (const file of want) {

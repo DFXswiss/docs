@@ -31,8 +31,9 @@ replaces and weakens none. This repository's row:
   no release gate.
 - `.github/workflows/main-from-develop.yml` (check `Main only from develop`) runs on every pull request into `main`,
   without a job condition, and fails unless the head is exactly `develop` of this repository. The `opened` event of a
-  release pull request opened with `GITHUB_TOKEN` starts no run of it; a run starts with the next push to `develop` by
-  a person or an App, or when a person closes and reopens the pull request.
+  release pull request opened with `GITHUB_TOKEN` creates a run that waits for approval (`action_required`) and runs no
+  job, so no check passes; the job runs with the next push to `develop` by a person or an App, or when a person closes
+  and reopens the pull request.
 
 ### Default CI budget
 
