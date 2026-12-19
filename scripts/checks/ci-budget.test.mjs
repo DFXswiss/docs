@@ -66,6 +66,11 @@ test('every existing branch needs a measured push and pull request update', () =
   // the release pull request check must be recorded for an update into main on its own
   const dropped = CHANGES.map((c) => (c.kind === 'pull_request main' ? { ...c, runs: [] } : c));
   has(coverageErrors(dropped), 'pull_request main ed56550a: no recorded run of main-from-develop.yml');
+  // a change of a kind that KINDS does not know
+  has(
+    coverageErrors([...CHANGES, { kind: 'push x', sha: 'b'.repeat(40), runs: [] }]),
+    'push x bbbbbbbb: unknown change kind',
+  );
 });
 
 test('the recorded runs match the triggers of every workflow', () => {
