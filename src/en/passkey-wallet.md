@@ -11,9 +11,9 @@ on their device and are not passed to DFX.
 
 ### What a passkey is
 
-A passkey is a digital key that replaces a password. The user's device or password manager stores it and releases it
-only after the user confirms, for example with face recognition, a fingerprint or the device PIN. The website never
-gets to see the passkey itself. And it is tied to one internet address, in this case `app.dfx.swiss`,
+A passkey is a digital key that replaces a password. The user's device or password manager stores it and lets it be
+used only after the user confirms, for example with face recognition, a fingerprint or the device PIN. The website
+never gets to see the passkey itself, only answers produced with it. And it is tied to one internet address, in this case `app.dfx.swiss`,
 including the addresses below it.
 
 ### The main questions in brief
@@ -115,10 +115,10 @@ fast rate or is more than a tenth of the amount.
 | Opening                         | With the passkey. A wallet without a password also needs the passkey's PRF value from the browser; a wallet with a password needs the password instead, unless this device remembers the unlock. Confirmation on the device is mandatory at every sign-in.                                                                                                                                  |
 | Paying while the wallet is open | The user confirms on the review page, for a sale to DFX on the sale page. There is no additional passkey prompt for each payment.                                                                                                               |
 | Automatic lock                  | After 15 minutes without activity. The app checks this every 30 seconds; in a tab in the background, only once the tab is shown again. Signing in is then required again. A payment in progress can briefly delay the lock.                                                                                    |
-| Maximum session length          | 12 hours.                                                                                                                                                                                                     |
+| Maximum session length          | 12 hours on the server. After that, the server refuses the session; the app reports that the session has ended and asks the user to sign in again. The limit does not lock an open tab by itself; that happens through the automatic lock or by signing out.                                                                                                                                                                                                     |
 | Reloading or new tab            | Within these limits the wallet stays open in this browser, also in a new tab as long as no other tab holds it (where the browser supports Web Locks), provided the server confirms the session. If the server cannot be reached, the app shows at most the last displayed state, read-only, if a matching copy of it is on this device; for a wallet with a password, only if this device remembers the unlock. For a wallet without a password, the 12 words are kept in the browser for this purpose, encrypted twice. Opening them takes one key held by this browser and a second one that the server hands out only for the current session. A wallet with a password keeps no words in the browser; it opens with the unlock remembered on this device or asks for the password. |
 | Signing out                     | Locks the wallet and prevents this copy from opening it again on a normal reload. The app then tries to delete the copy and to end the session on the server. If the server sign-out fails, the session on the server can stay valid until it expires, at most 12 hours after sign-in. Users should always sign out on shared devices.                                                                                                                     |
-| Block passkey                   | Possible in the settings, and permanent. All sessions end. If it is the only passkey, the app warns the user and asks for an additional confirmation.                                                       |
+| Block passkey                   | Possible in the settings, and permanent. The passkey can then no longer sign in, and all sessions on the server end. Blocking does not delete the passkey from the device and does not change the wallet's keys or its 12 words: anyone who knows the words can still spend the funds. If it is the only passkey, the app warns the user and asks for an additional confirmation.                                                       |
 
 ## Recovery
 
