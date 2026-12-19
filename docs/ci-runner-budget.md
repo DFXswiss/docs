@@ -26,6 +26,11 @@ the release pull request starts the same single job again.
 
 [ci-budget.mjs](../scripts/checks/ci-budget.mjs) records these changes. Its tests fail when a change exceeds 600 s,
 when a measurement is unknown or incomplete, and when a workflow starts on a trigger that no recorded change covers.
+A job counts zero only when it completed as skipped, or as cancelled before a runner was assigned. A job without an
+ID or a final status, a job page short of the run's job count and a repeated job ID with other fields all fail. Each
+recorded change must hold a run of every workflow its kind starts. There are three exceptions. A held run counts as
+recorded. A retired workflow's run counts only toward the earlier total. A workflow that did not start for that
+change, for example the release pull request check when none was open, is named in `absent` with the reason.
 A recorded total is the measurement of one change, not a limit for every change.
 
 ## Reproduce a total

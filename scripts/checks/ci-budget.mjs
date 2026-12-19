@@ -4,20 +4,24 @@
 // The scope is the branches this repository has, develop and main (no staging): every push to them with the release
 // pull request develop -> main and all automatic follow-ups, and the default checks of a pull request update into
 // them. CHANGES records real changes of each kind: a push to develop (which also updates an open release pull request
-// develop -> main), an update of a feature pull request into develop and a push to main. Each run
-// is the first attempt of an automatic run of that change, with every job of all pages of GET
-// /repos/DFXswiss/docs/actions/runs/<id>/attempts/1/jobs (read 2026-12-19). A job's runner time is completed_at -
-// started_at in whole seconds, parallel jobs added; a job without a runner (skipped, or cancelled before one started)
-// counts 0, queue time is never counted. totalOf() fails instead of guessing:
-// - a job that is not completed, or a job with a runner but without both times, is unknown, never zero;
-// - a run whose recorded jobs are fewer than its job count (a missing page) is incomplete;
+// develop -> main), an update of a feature pull request into develop and a push to main. Each run is the first attempt
+// of an automatic run of that change, with every job of all pages of GET
+// /repos/DFXswiss/docs/actions/runs/<id>/attempts/1/jobs (read 2026-12-19) and its total_count (jobCount). A job
+// keeps the API's id, status, conclusion, runner_id, started_at and completed_at. totalOf() fails instead of guessing:
+// - a job without a positive integer id, or one whose status is not completed, is unknown;
+// - a job counts 0 only when it completed as skipped, or as cancelled with runner_id 0 (cancelled before a runner);
+//   every other job needs a runner_id and both times and counts completed_at - started_at, parallel jobs added;
+// - a job ID twice with the same fields counts once, with other fields it conflicts; a run whose distinct job IDs are
+//   fewer than its jobCount misses a page, so a repeated job never stands in for a missing one;
+// - a run without a job is valid only when it is marked held (action_required: waiting for approval, no runner); it
+//   counts 0 and heldRuns() lists it, since it is no proof that its check passed;
 // - a retry (attempt 2 or later) or a run a person started by hand is no default CI and belongs in the report, not here.
-// A job ID that appears twice counts once. A run held for approval (action_required) has no job and uses no runner;
-// it is no proof that its check passed (docs/ci-runner-budget.md).
+// Queue time is never counted.
 //
-// coverageErrors() pins the triggers: every workflow that WORKFLOWS lets start automatically for a change kind must
-// have a run in a recorded change of that kind, and every recorded run must be such a workflow (or a retired one, which
-// counts before, never after). A new trigger, branch or event label thus fails until a change with it is measured.
+// coverageErrors() pins the triggers for every recorded change on its own: each workflow WORKFLOWS lets start for the
+// change's kind must have a run in that change (a held run counts as recorded), unless the change names it in `absent`
+// with the reason; a run of a retired workflow (RETIRED of ci-workflows.mjs) counts before, never after; every other
+// run must be a workflow its kind starts. A new trigger, branch or event label thus fails until it is measured.
 import { DEFAULT_BRANCH, EXISTING_BRANCHES, RETIRED, WORKFLOWS } from './ci-workflows.mjs';
 
 export const BUDGET_SECONDS = 600;
@@ -38,7 +42,14 @@ export const KINDS = {
   'push main': [['main', 'push']],
 };
 
-const job = (id, name, startedAt, completedAt, runner = true) => ({ id, name, startedAt, completedAt, runner });
+const job = (id, runnerId, startedAt, completedAt) => ({
+  id,
+  status: 'completed',
+  conclusion: 'success',
+  runnerId,
+  startedAt,
+  completedAt,
+});
 
 export const CHANGES = [
   {
@@ -52,7 +63,7 @@ export const CHANGES = [
         event: 'push',
         attempt: 1,
         jobCount: 1,
-        jobs: [job(155344910876, 'Build + wrangler pages deploy', '2026-12-18T18:02:32Z', '2026-12-18T18:03:20Z')],
+        jobs: [job(155344910876, 1000199116, '2026-12-18T18:02:32Z', '2026-12-18T18:03:20Z')],
       },
       {
         id: 50355869423,
@@ -60,10 +71,18 @@ export const CHANGES = [
         event: 'push',
         attempt: 1,
         jobCount: 1,
-        jobs: [job(155344910656, 'Create Release PR', '2026-12-18T18:02:33Z', '2026-12-18T18:02:40Z')],
+        jobs: [job(155344910656, 1000199117, '2026-12-18T18:02:33Z', '2026-12-18T18:02:40Z')],
       },
-      // #172 opened: the run waits for approval (action_required) and has no job
-      { id: 50356034724, file: 'main-from-develop.yml', event: 'pull_request', attempt: 1, jobCount: 0, jobs: [] },
+      // #172 opened by GITHUB_TOKEN: the run waits for approval and has no job
+      {
+        id: 50356034724,
+        file: 'main-from-develop.yml',
+        event: 'pull_request',
+        attempt: 1,
+        held: 'action_required',
+        jobCount: 0,
+        jobs: [],
+      },
     ],
   },
   {
@@ -77,7 +96,7 @@ export const CHANGES = [
         event: 'push',
         attempt: 1,
         jobCount: 1,
-        jobs: [job(154765686764, 'Build + wrangler pages deploy', '2026-12-17T23:35:53Z', '2026-12-17T23:36:34Z')],
+        jobs: [job(154765686764, 1000195531, '2026-12-17T23:35:53Z', '2026-12-17T23:36:34Z')],
       },
       {
         id: 50184524553,
@@ -85,7 +104,7 @@ export const CHANGES = [
         event: 'push',
         attempt: 1,
         jobCount: 1,
-        jobs: [job(154765686461, 'Create Release PR', '2026-12-17T23:36:03Z', '2026-12-17T23:36:13Z')],
+        jobs: [job(154765686461, 1000195530, '2026-12-17T23:36:03Z', '2026-12-17T23:36:13Z')],
       },
       {
         id: 50184531202,
@@ -93,7 +112,7 @@ export const CHANGES = [
         event: 'pull_request',
         attempt: 1,
         jobCount: 1,
-        jobs: [job(154765709307, 'Main only from develop', '2026-12-17T23:35:49Z', '2026-12-17T23:35:53Z')],
+        jobs: [job(154765709307, 1000195537, '2026-12-17T23:35:49Z', '2026-12-17T23:35:53Z')],
       },
       {
         id: 50184531098,
@@ -101,7 +120,7 @@ export const CHANGES = [
         event: 'pull_request',
         attempt: 1,
         jobCount: 1,
-        jobs: [job(154765709037, 'event', '2026-12-17T23:36:01Z', '2026-12-17T23:36:05Z')],
+        jobs: [job(154765709037, 1000195536, '2026-12-17T23:36:01Z', '2026-12-17T23:36:05Z')],
       },
       {
         id: 50184597783,
@@ -109,7 +128,7 @@ export const CHANGES = [
         event: 'workflow_run',
         attempt: 1,
         jobCount: 1,
-        jobs: [job(154765938856, 'guard', '2026-12-17T23:36:18Z', '2026-12-17T23:36:37Z')],
+        jobs: [job(154765938856, 1000195545, '2026-12-17T23:36:18Z', '2026-12-17T23:36:37Z')],
       },
     ],
   },
@@ -128,12 +147,16 @@ export const CHANGES = [
 ];
 
 const retiredFile = (file) => RETIRED.files.includes(file);
+const sameJob = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function secondsOf(at, j) {
-  if (!j.runner) return 0;
+  if (j.status !== 'completed') throw new Error(`${at} job ${j.id} is ${j.status ?? 'without status'}, not final`);
+  const assigned = Number.isSafeInteger(j.runnerId) && j.runnerId > 0;
+  if (j.conclusion === 'skipped' && !assigned) return 0;
+  if (j.conclusion === 'cancelled' && j.runnerId === 0) return 0;
   const start = Date.parse(j.startedAt ?? '');
   const end = Date.parse(j.completedAt ?? '');
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+  if (!assigned || !Number.isFinite(start) || !Number.isFinite(end) || end < start) {
     throw new Error(`${at} job ${j.id} has no measured runner time`);
   }
   return (end - start) / 1000;
@@ -142,21 +165,36 @@ function secondsOf(at, j) {
 /** The runner seconds of a change; `after` leaves out the runs of retired workflows. */
 export function totalOf(change, after = true) {
   const at = `${change.kind} ${change.sha.slice(0, 8)}`;
-  const seen = new Set();
+  const seen = new Map();
   let total = 0;
   for (const run of change.runs) {
-    if (run.attempt !== 1) throw new Error(`${at} run ${run.id} is attempt ${run.attempt}; report retries separately`);
+    const where = `${at} run ${run.id}`;
+    if (run.attempt !== 1) throw new Error(`${where} is attempt ${run.attempt}; report retries separately`);
     if (run.event === 'workflow_dispatch' && !run.automatic) {
-      throw new Error(`${at} run ${run.id} was started by hand; report manual runs separately`);
+      throw new Error(`${where} was started by hand; report manual runs separately`);
     }
-    if (!Number.isInteger(run.jobCount) || !Array.isArray(run.jobs) || run.jobs.length !== run.jobCount) {
-      throw new Error(`${at} run ${run.id} is incomplete: ${run.jobs?.length ?? 'no'} of ${run.jobCount} jobs`);
+    if (!Number.isInteger(run.jobCount) || run.jobCount < 0 || !Array.isArray(run.jobs)) {
+      throw new Error(`${where} has no job count`);
     }
-    if (after && retiredFile(run.file)) continue;
+    if (run.jobCount === 0 && run.held !== 'action_required') {
+      throw new Error(`${where} has no job and is not marked held`);
+    }
+    if (run.held !== undefined && (run.held !== 'action_required' || run.jobCount !== 0)) {
+      throw new Error(`${where} is marked held but has jobs`);
+    }
+    const ids = new Map();
+    for (const j of run.jobs) {
+      if (!Number.isSafeInteger(j?.id) || j.id <= 0) throw new Error(`${where} has a job without an ID`);
+      const before = ids.get(j.id) ?? seen.get(j.id);
+      if (before && !sameJob(before, j)) throw new Error(`${where} job ${j.id} conflicts`);
+      ids.set(j.id, j);
+    }
+    if (ids.size !== run.jobCount) throw new Error(`${where} is incomplete: ${ids.size} of ${run.jobCount} jobs`);
     for (const j of run.jobs) {
       if (seen.has(j.id)) continue;
-      seen.add(j.id);
-      total += secondsOf(`${at} run ${run.id}`, j);
+      seen.set(j.id, j);
+      const seconds = secondsOf(where, j);
+      if (!(after && retiredFile(run.file))) total += seconds;
     }
   }
   return total;
@@ -170,6 +208,11 @@ export function budgetErrors(changes = CHANGES, after = true, budget = BUDGET_SE
     .map(({ change, total }) => `${change.kind} ${change.sha.slice(0, 8)}: ${total} s > ${budget} s`);
 }
 
+/** The runs held for approval: no runner time, and no passed check. */
+export function heldRuns(changes = CHANGES) {
+  return changes.flatMap((c) => c.runs.filter((r) => r.held).map((r) => `${c.sha.slice(0, 8)} ${r.file} ${r.id}`));
+}
+
 // The workflow files WORKFLOWS lets start automatically for a change kind.
 export function expectedFiles(kind, workflows = WORKFLOWS) {
   const files = new Set();
@@ -181,7 +224,7 @@ export function expectedFiles(kind, workflows = WORKFLOWS) {
   return files;
 }
 
-/** The trigger errors: a cell no change kind measures, or a change kind whose recorded runs do not match its cells. */
+/** The trigger errors: a cell no change kind measures, or a recorded change whose runs do not match its cells. */
 export function coverageErrors(changes = CHANGES, workflows = WORKFLOWS, branches = EXISTING_BRANCHES) {
   const errors = [];
   const measured = new Set(Object.values(KINDS).flatMap((pairs) => pairs.map(([b, l]) => `${b}|${l}`)));
@@ -198,16 +241,26 @@ export function coverageErrors(changes = CHANGES, workflows = WORKFLOWS, branche
   }
   if (!(`pull_request ${DEFAULT_BRANCH}` in KINDS)) errors.push('no measured pull request update');
   for (const kind of Object.keys(KINDS)) {
-    const recorded = changes.filter((c) => c.kind === kind);
-    if (recorded.length === 0) {
-      errors.push(`no recorded change of ${kind}`);
+    if (!changes.some((c) => c.kind === kind)) errors.push(`no recorded change of ${kind}`);
+  }
+  for (const change of changes) {
+    const at = `${change.kind} ${change.sha.slice(0, 8)}`;
+    if (!(change.kind in KINDS)) {
+      errors.push(`${at}: unknown change kind`);
       continue;
     }
-    const want = expectedFiles(kind, workflows);
-    const got = new Set(recorded.flatMap((c) => c.runs.map((r) => r.file)).filter((f) => !retiredFile(f)));
-    for (const file of want) if (!got.has(file)) errors.push(`${kind}: no recorded run of ${file}`);
-    for (const file of got) if (!want.has(file)) errors.push(`${kind}: ${file} ran but its cells do not start it`);
+    const want = expectedFiles(change.kind, workflows);
+    const absent = change.absent ?? {};
+    const got = new Set(change.runs.map((r) => r.file).filter((f) => !retiredFile(f)));
+    for (const file of want) {
+      if (!got.has(file) && !(typeof absent[file] === 'string' && absent[file].trim() !== '')) {
+        errors.push(`${at}: no recorded run of ${file}`);
+      }
+    }
+    for (const file of Object.keys(absent)) {
+      if (!want.has(file) || got.has(file)) errors.push(`${at}: absent ${file} is no missing run of its kind`);
+    }
+    for (const file of got) if (!want.has(file)) errors.push(`${at}: ${file} ran but its cells do not start it`);
   }
-  for (const change of changes) if (!(change.kind in KINDS)) errors.push(`unknown change kind ${change.kind}`);
   return errors;
 }
