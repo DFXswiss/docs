@@ -43,3 +43,4 @@ time does not count.
 Choose automatic checks by the risk of the change, the value of early feedback and the runner time they cost.
 Prioritize fast checks that catch consequential failures and avoid duplicate work. Move all work beyond the budget to
 manually triggered workflows. Required checks remain required even when run manually.
+[docs/ci-runner-budget.md](docs/ci-runner-budget.md) shows the measured changes and how to reproduce a total.
