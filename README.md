@@ -2,6 +2,20 @@
 
 Documents for DFX.swiss
 
+## Load times
+
+The last measured time of every page is in [docs/response-times.csv](docs/response-times.csv): one row per page,
+`duration_ms` measured from the navigation to the visible content, `measured_at` in UTC, both empty while no such
+measurement is recorded. The file is renewed from recorded lines, never by hand:
+
+```sh
+node scripts/response-times/update.js requests.log
+```
+
+The script reads lines with a record `response-time <time> <duration>ms <status> <page>`, replaces a row only with a
+newer record, keeps the other rows and gives a page the code adds a row; `--check` says whether the file is current.
+Only a page the code has reaches the file, with its parameters as `{name}`, so it holds no identifier.
+
 ## Pull requests (A38)
 
 Pull requests into `develop` follow the A38 quality rules in
