@@ -1,8 +1,8 @@
 'use strict';
 
 /*
- * Every page of the site: VuePress builds one page per Markdown file below src/, README.md and index.md as the page of
- * their directory, every other file as `<name>.html`.
+ * Every page of the site: VuePress builds one page per Markdown file below src/, readme.md and index.md (in any case) as
+ * the page of their directory, every other file as `<name>.html`.
  */
 
 const fs = require('node:fs');
@@ -17,7 +17,7 @@ function listEndpoints(root) {
       if (entry.isDirectory()) return entry.name === '.vuepress' ? [] : pagesOf(file);
       if (!entry.name.endsWith('.md')) return [];
       const page = `/${path.relative(source, file).split(path.sep).join('/')}`;
-      return [page.replace(/(?:README|index)\.md$/, '').replace(/\.md$/, '.html')];
+      return [page.replace(/\/(?:readme|index)\.md$/i, '/').replace(/\.md$/, '.html')];
     });
   return pagesOf(source);
 }
