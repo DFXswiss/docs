@@ -8,14 +8,32 @@ const { test } = require('node:test');
 const { listEndpoints } = require('./routes');
 const { ROOT } = require('./update');
 
-test('gives every Markdown file its page and leaves out the files of VuePress and the assets', () => {
+test('gives every .md and .vue file its page and leaves out the files of VuePress and the assets', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'response-times-'));
   try {
-    for (const file of ['index.md', 'en/README.md', 'de/readme.md', 'en/faq.md', 'en/price-index.md', 'en/logo.svg', '.vuepress/notes.md']) {
-      fs.mkdirSync(path.dirname(path.join(root, 'src', file)), { recursive: true });
+    for (const file of [
+      'index.md',
+      'en/README.md',
+      'de/readme.md',
+      'en/faq.md',
+      'en/price-index.md',
+      'en/map.vue',
+      'en/logo.svg',
+      '.vuepress/notes.md',
+    ]) {
+      fs.mkdirSync(path.dirname(path.join(root, 'src', file)), {
+        recursive: true,
+      });
       fs.writeFileSync(path.join(root, 'src', file), '');
     }
-    assert.deepEqual(listEndpoints(root).sort(), ['/', '/de/', '/en/', '/en/faq.html', '/en/price-index.html']);
+    assert.deepEqual(listEndpoints(root).sort(), [
+      '/',
+      '/de/',
+      '/en/',
+      '/en/faq.html',
+      '/en/map.html',
+      '/en/price-index.html',
+    ]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
