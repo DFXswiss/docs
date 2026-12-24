@@ -2,7 +2,8 @@
 
 /*
  * Every page of the site: VuePress builds one page per .md and .vue file below src/, readme and index (in any case) as the
- * page of their directory, every other file as `<name>.html`.
+ * page of their directory, every other file as `<name>.html`. The 404.html VuePress adds is the answer for a path
+ * without a page, so it has no row.
  */
 
 const fs = require('node:fs');
