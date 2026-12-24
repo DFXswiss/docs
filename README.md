@@ -5,8 +5,9 @@ Documents for DFX.swiss
 ## Load times
 
 The last measured time of every page is in [docs/response-times.csv](docs/response-times.csv): one row per page,
-`duration_ms` measured from the navigation to the visible content, `measured_at` in UTC, both empty while no such
-measurement is recorded. The site itself records none. The file is renewed from recorded lines, never by hand:
+`duration_ms` measured from the navigation to the visible content, `measured_at` in UTC, both `0` (never measured, not
+0 ms) while no such measurement is recorded. The site itself records none. The file is renewed from recorded lines,
+never by hand:
 
 ```sh
 node scripts/response-times/update.js requests.log
