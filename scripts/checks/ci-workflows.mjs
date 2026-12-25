@@ -7,8 +7,8 @@
 // - `push`: a push to that branch;
 // - `PR`: a pull request into that branch (the target branch); `release PR`: only the release pull request into it,
 //   as its job conditions require (every job's condition is on github.base_ref of that branch and on github.head_ref);
-// - `PR after Review 1`: a pull request into develop once its Review 1 comment exists (a gate that starts on the
-//   comment, or a workflow it dispatches with a `head` input, both count as automatic);
+// - `PR after Review 1`: a pull request into develop once the Review 1 record of its head exists (a workflow the hub
+//   of agent.dfx.swiss dispatches on that record with a `head` input counts as automatic);
 // - `schedule`, `comment`, `CI run`: schedule, issue_comment and workflow_run, which GitHub takes from the default
 //   branch's file only, so they belong to the develop cell.
 // This repository has no staging branch (EXISTING_BRANCHES), so no workflow starts there. Every cell of a workflow
