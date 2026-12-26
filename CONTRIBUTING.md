@@ -2,12 +2,7 @@
 
 ## Internal content belongs in DFXswiss/intern
 
-Rule of the owner, verbatim:
-
-> interne arbeitspläne, und co, das dokumentieren wir alles im intern repo.
-> die anderen 7 repos sollen nur das beinhalten was wirklich in dieses repo gehört und sollen nur die ist situation abbilden. keine historie, keine "geplant" und so
-
-In English: Internal work plans, roadmaps, audits and similar are documented only in the private repository [DFXswiss/intern](https://github.com/DFXswiss/intern). This repository contains only what belongs to it and describes only the current state: no history, no "planned"/roadmap/TODO content.
+Internal work plans, roadmaps, audits and similar are documented only in the private repository [DFXswiss/intern](https://github.com/DFXswiss/intern). This repository contains only what belongs to it and describes only the current state, without history, plans or to-dos.
 
 This section is the single allowed mention of a private repository in this repository.
 
@@ -20,15 +15,20 @@ replaces and weakens none. This repository's row:
 
 - Branches `develop` and `main`, no `staging`; feature pull requests go into `develop`.
 - Light checks of a feature pull request: none. The A38 job `build` maps to the job `deploy` of `dev.yaml`, which runs
-  only on a push to `develop`; no workflow builds or tests a pull request (`a38-pr-event.yml` only signals the A38
-  guard for the release pull request).
+  only on a push to `develop`; no workflow builds or tests a pull request.
+- A38 is judged by the gate of the Hub of agent.dfx.swiss, not by a workflow of this repository: its check run
+  `agent/approval` turns green only when every A38 rule holds on the current head. Draft and Ready are the author's;
+  nothing sets Ready automatically ([ADR-871](https://github.com/DFXswiss/agent/blob/c048c1e6491d39f8014e64a710b0dc295666914a/docs/platform/adr/871-agent-dfx-swiss-the-only-approval-authority.md)
+  section 7, phase 3). This repository runs no A38 guard workflow. A change below `.github/workflows/` is never
+  approved by the Hub; a person merges it.
 - Heavy suites: none.
 - Release pull request `develop` -> `main`: only its own checks; no release review, no Cloudflare security review and
   no release gate.
 - `.github/workflows/main-from-develop.yml` (check `Main only from develop`) runs on every pull request into `main`,
   without a job condition, and fails unless the head is exactly `develop` of this repository. The `opened` event of a
-  release pull request opened with `GITHUB_TOKEN` starts no run of it; a run starts with the next push to `develop` by
-  a person or an App, or when a person closes and reopens the pull request.
+  release pull request opened with `GITHUB_TOKEN` creates a run that waits for approval (`action_required`) and runs no
+  job, so no check passes; the job runs with the next push to `develop` by a person or an App, or when a person closes
+  and reopens the pull request.
 
 ### Default CI budget
 
@@ -39,3 +39,4 @@ time does not count.
 Choose automatic checks by the risk of the change, the value of early feedback and the runner time they cost.
 Prioritize fast checks that catch consequential failures and avoid duplicate work. Move all work beyond the budget to
 manually triggered workflows. Required checks remain required even when run manually.
+[docs/ci-runner-budget.md](docs/ci-runner-budget.md) shows the measured changes and how to reproduce a total.
