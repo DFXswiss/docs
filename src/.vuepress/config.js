@@ -55,6 +55,7 @@ module.exports = {
           "/en/imprint",
           "/en/faq",
           "/en/wallet-exit",
+          "/en/passkey-wallet",
         ],
       },
       {
@@ -67,6 +68,7 @@ module.exports = {
           "/de/imprint",
           "/de/faq",
           "/de/wallet-exit",
+          "/de/passkey-wallet",
         ],
       },
       {
@@ -79,6 +81,7 @@ module.exports = {
           "/fr/imprint",
           "/fr/faq",
           "/fr/wallet-exit",
+          "/fr/passkey-wallet",
         ],
       },
       {
@@ -91,6 +94,7 @@ module.exports = {
           "/it/imprint",
           "/it/faq",
           "/it/wallet-exit",
+          "/it/passkey-wallet",
         ],
       },
     ],
