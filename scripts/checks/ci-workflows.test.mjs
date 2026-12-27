@@ -83,6 +83,7 @@ test('the recorded samples keep their provenance counts and means', () => {
   assert.deepEqual(counts, {
     'auto-release-pr.yaml': 9,
     'dev.yaml': 7,
+    'light-checks.yml': 0,
     'main-from-develop.yml': 4,
     'prd.yaml': 0,
   });
@@ -90,6 +91,7 @@ test('the recorded samples keep their provenance counts and means', () => {
   assert.deepEqual(means, {
     'auto-release-pr.yaml': 60 / 9,
     'dev.yaml': 305 / 7,
+    'light-checks.yml': null,
     'main-from-develop.yml': 3.75,
     'prd.yaml': null,
   });

@@ -16,9 +16,9 @@ into them. The [workflow table](ci-workflows.md) shows which workflows can start
 | Push to `main` (head 6a95767)                                                                                 | none; PRD deploy is disabled on GitHub                                    |         0 s |
 
 On 11d1b7f the retired guard workflows also ran (`a38 pr event` 4 s, `dfx pr guard` 19 s, 78 s in total); they no
-longer exist and start nothing. A feature pull request starts no workflow: this repository has no PR CI, and
-`.github/pr-guard.json` names no `lifecycle.light_workflows`, so the Hub dispatches nothing after Review 1. The build
-of a change runs once, in DEV deploy after the push to `develop`.
+longer exist and start nothing. The recorded changes are older than the Light checks workflow and hold no run of it. It
+adds one job to a push to `develop` and one to each reviewed head of a feature pull request, which the Hub dispatches
+after Review 1. The job installs, tests and builds the site and ends at its limit of 10 minutes at the latest.
 
 A release pull request opened by `GITHUB_TOKEN` (Auto release PR) starts its `Main only from develop` run as
 `action_required`: it waits for approval, has no job and uses no runner. That is no pass. The check runs on the next

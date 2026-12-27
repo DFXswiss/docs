@@ -1,0 +1,146 @@
+# The light checks: the tests, the list of pages (docs/response-times.csv) and the build of the site. They read files
+# only and need no secret. Every push to develop runs them, and the release pull request develop -> main shows that run
+# on its head. For a pull request into develop the Hub of agent.dfx.swiss dispatches them once Review 1 of the head is
+# recorded (.github/pr-guard.json, lifecycle.light_workflows); a person can dispatch them on any branch.
+#
+# GitHub shows no check run of a dispatched run on a pull request, so a dispatched run reports itself as the commit
+# status `light checks / check (workflow_dispatch)`: pending first, the result last. A push run needs none.
+#
+# How to get a result again: CONTRIBUTING.md, "Light checks".
+name: light checks
+run-name: light checks for ${{ inputs.head || github.sha }}
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      head:
+        description: The head SHA to check; the run fails when it is no longer the tip of the chosen branch
+        required: true
+        type: string
+      pr:
+        description: Pull request number (empty for a branch)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# A push run has a group of its own per commit, so a later push replaces no run and every head of develop gets its
+# result. A newer dispatch on a branch cancels the older one.
+concurrency:
+  group: light-checks-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+
+env:
+  NODE_VERSION: '24.x'
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: The head is the tip of the branch
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          HEAD_INPUT: ${{ inputs.head }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          if [ "$HEAD_INPUT" != "$COMMIT" ]; then
+            echo "::error::the branch moved (${HEAD_INPUT} -> ${COMMIT}); the new head needs its own dispatch"
+            exit 1
+          fi
+
+      - name: Report the start as a commit status
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONTEXT: light checks / check (workflow_dispatch)
+          RESULT: pending
+          HEAD_INPUT: ${{ inputs.head }}
+          COMMIT: ${{ github.sha }}
+        # the same script as the last step; the A38 reader takes no YAML alias
+        run: |
+          sha="$COMMIT"
+          if [[ "$HEAD_INPUT" =~ ^[0-9a-f]{40}$ ]]; then sha="$HEAD_INPUT"; fi
+          case "$RESULT" in
+            pending) state=pending description=running ;;
+            success) state=success description=passed ;;
+            failure) state=failure description=failed ;;
+            cancelled) state=error description=cancelled ;;
+            *) state=error description="unknown result" ;;
+          esac
+          for try in 1 2 3; do
+            if gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$sha" -f state="$state" -f context="$CONTEXT" \
+              -f description="$description" \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null; then
+              exit 0
+            fi
+            if [ "$try" -lt 3 ]; then sleep 2; fi
+          done
+          if [ "$state" = pending ]; then
+            echo "::warning::the commit status ${CONTEXT} (${state}) was not posted"
+            exit 0
+          fi
+          echo "::error::the commit status ${CONTEXT} (${state}) was not posted"
+          exit 1
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: The list of pages is current
+        run: node scripts/response-times/update.js --check
+
+      - name: Build
+        run: npm run build
+
+      - name: Report the result as a commit status
+        if: always() && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONTEXT: light checks / check (workflow_dispatch)
+          RESULT: ${{ job.status }}
+          HEAD_INPUT: ${{ inputs.head }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          sha="$COMMIT"
+          if [[ "$HEAD_INPUT" =~ ^[0-9a-f]{40}$ ]]; then sha="$HEAD_INPUT"; fi
+          case "$RESULT" in
+            pending) state=pending description=running ;;
+            success) state=success description=passed ;;
+            failure) state=failure description=failed ;;
+            cancelled) state=error description=cancelled ;;
+            *) state=error description="unknown result" ;;
+          esac
+          for try in 1 2 3; do
+            if gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$sha" -f state="$state" -f context="$CONTEXT" \
+              -f description="$description" \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null; then
+              exit 0
+            fi
+            if [ "$try" -lt 3 ]; then sleep 2; fi
+          done
+          if [ "$state" = pending ]; then
+            echo "::warning::the commit status ${CONTEXT} (${state}) was not posted"
+            exit 0
+          fi
+          echo "::error::the commit status ${CONTEXT} (${state}) was not posted"
+          exit 1

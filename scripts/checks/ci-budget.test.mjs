@@ -78,9 +78,10 @@ test('the recorded runs match the triggers of every workflow', () => {
   assert.deepEqual([...expectedFiles('push develop')].sort(), [
     'auto-release-pr.yaml',
     'dev.yaml',
+    'light-checks.yml',
     'main-from-develop.yml',
   ]);
-  assert.deepEqual([...expectedFiles('pull_request develop')], []);
+  assert.deepEqual([...expectedFiles('pull_request develop')], ['light-checks.yml']);
   assert.deepEqual([...expectedFiles('pull_request main')], ['main-from-develop.yml']);
   assert.deepEqual([...expectedFiles('push main')], []);
 });
@@ -104,8 +105,12 @@ test('a new or changed trigger fails until a change with it is measured', () => 
 });
 
 test('a run missing from one change fails although another change of its kind has it', () => {
-  const without = (sha, file, extra = {}) =>
-    CHANGES.map((c) => (c.sha.startsWith(sha) ? { ...c, runs: c.runs.filter((r) => r.file !== file), ...extra } : c));
+  const without = (sha, file, { absent } = {}) =>
+    CHANGES.map((c) =>
+      c.sha.startsWith(sha)
+        ? { ...c, runs: c.runs.filter((r) => r.file !== file), absent: { ...c.absent, ...absent } }
+        : c,
+    );
   const errors = coverageErrors(without('11d1b7fa', 'main-from-develop.yml'));
   assert.deepEqual(errors, ['push develop 11d1b7fa: no recorded run of main-from-develop.yml']);
   // dropping the held run of ed56550a fails too: a held run is recorded, never silently missing
