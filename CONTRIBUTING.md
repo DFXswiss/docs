@@ -40,8 +40,8 @@ Full explanation.
 ## Test and review protocol
 
 This repository works by the A38 method as DFXswiss/agent defines it:
-[docs/a38.md](https://github.com/DFXswiss/agent/blob/develop/docs/a38.md). Nothing of the method is defined here. The
-configuration is `.github/a38.json` and `.github/pr-guard.json`. Local facts of this repository:
+[docs/a38.md](https://github.com/DFXswiss/agent/blob/develop/docs/a38.md). The method is binding here, and nothing of
+it is defined here. The configuration is `.github/a38.json` and `.github/pr-guard.json`. Local facts of this repository:
 
 - Branches `develop` and `main`, no `staging`; feature pull requests go into `develop`.
 - Light checks of a feature pull request: the job `check` of `light-checks.yml`, which runs in full, without a selector
