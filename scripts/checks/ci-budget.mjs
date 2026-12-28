@@ -58,11 +58,15 @@ const job = (id, runnerId, startedAt, completedAt) => ({
   completedAt,
 });
 
+// The changes recorded before light-checks.yml existed have no run of it.
+const BEFORE_LIGHT_CHECKS = { 'light-checks.yml': 'the workflow did not exist yet' };
+
 export const CHANGES = [
   {
     kind: 'push develop',
     sha: 'ed56550ae6fbfc8b3a305ca6d32fa1604ced439a',
     what: 'merge of #171 (2026-12-18); Auto Release PR opened release pull request #172 with GITHUB_TOKEN',
+    absent: BEFORE_LIGHT_CHECKS,
     runs: [
       {
         id: 50355869511,
@@ -96,6 +100,7 @@ export const CHANGES = [
     kind: 'push develop',
     sha: '11d1b7fab140260c49b85eeafaf2dc5caca48a97',
     what: 'merge of #169 (2026-12-17); release pull request #163 synchronize, with the follow-ups of the retired guard',
+    absent: BEFORE_LIGHT_CHECKS,
     runs: [
       {
         id: 50184524519,
@@ -143,6 +148,7 @@ export const CHANGES = [
     kind: 'pull_request develop',
     sha: '9cfa1a536bc4b9b0b3b9e5136b5579263e98522f',
     what: 'head of feature pull request #170: no run (GET /actions/runs?head_sha=<sha> total_count 0)',
+    absent: BEFORE_LIGHT_CHECKS,
     runs: [],
   },
   {

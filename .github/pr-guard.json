@@ -9,6 +9,22 @@
     ],
     "default": "enforce"
   },
+  "lifecycle": {
+    "enabled": true,
+    "auto_ready": false,
+    "required_workflows": [
+      ".github/workflows/light-checks.yml"
+    ],
+    "ignored_workflows": [],
+    "required_checks": {
+      ".github/workflows/light-checks.yml": [
+        "check"
+      ]
+    },
+    "light_workflows": [
+      ".github/workflows/light-checks.yml"
+    ]
+  },
   "auto_merge": {
     "bases": [
       "develop"

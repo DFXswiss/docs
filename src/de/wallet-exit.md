@@ -13,7 +13,7 @@ dich bestehlen.
 ## Was du brauchst
 
 - **Deine 12 Wiederherstellungswörter.** In der DFX-App findest du sie unter
-  *Einstellungen → Wiederherstellungsphrase exportieren*. Ohne die Wörter funktioniert die Wiederherstellung
+  *Einstellungen → Export → Wiederherstellungsphrase exportieren*. Ohne die Wörter funktioniert die Wiederherstellung
   nicht: Dein Passkey öffnet die Wallet nur auf `app.dfx.swiss`, nicht in einer anderen App.
 - **Eine dieser Wallets:** [Sparrow](https://sparrowwallet.com), [BlueWallet](https://bluewallet.io),
   [Electrum](https://electrum.org) oder [Blockstream App](https://blockstream.com/app/). Installiere sie nur von der
@@ -23,7 +23,7 @@ dich bestehlen.
 
 1. **Leg deine 12 Wörter bereit.** Schreib sie auf Papier; speichere sie nicht als Foto oder in einer Cloud.
    Solange die DFX-App noch funktioniert, notiere dir auch die erste Bitcoin-Adresse, die sie unter
-   *Einstellungen → Wallet ausserhalb von DFX öffnen* zeigt; du brauchst sie in Schritt 4.
+   *Einstellungen → Export → Wallet ausserhalb von DFX öffnen* zeigt; du brauchst sie in Schritt 4.
 2. **Installiere eine der Wallets oben.**
 3. **Stell die Wallet wieder her.** Wähle die Option, eine bestehende Wallet wiederherzustellen oder zu importieren,
    und gib die 12 Wörter in ihrer Reihenfolge ein. Wo die Wallet danach fragt, wähle diese Einstellungen:
@@ -41,7 +41,7 @@ dich bestehlen.
    (Electrum schreibt ihn `m/84h/0h/0h`; `h` und `'` bedeuten dasselbe).
 4. **Prüfe das Ergebnis.** Die erste Adresse in der Adressliste der anderen Wallet (in Sparrow der Reiter
    *Addresses*; in Electrum zuerst bei *View → Addresses* das Häkchen setzen, dann den Reiter *Addresses* öffnen)
-   muss gleich sein wie die erste Bitcoin-Adresse, die du aus der DFX-App notiert hast (*Einstellungen → Wallet
+   muss gleich sein wie die erste Bitcoin-Adresse, die du aus der DFX-App notiert hast (*Einstellungen → Export → Wallet
    ausserhalb von DFX öffnen*), und der Saldo muss dem letzten Saldo in der DFX-App entsprechen. Konntest du die
    Adresse nicht notieren, muss eine Adresse, auf die du schon einmal Bitcoin empfangen hast, in dieser Liste
    stehen. Weichen die ersten Adressen oder die Saldi ab, prüfe Typ, Pfad und Passphrase noch einmal. Sende kein
@@ -53,7 +53,7 @@ dich bestehlen.
 
 ## Den Saldo ohne die Wörter ansehen
 
-In der DFX-App zeigt *Einstellungen → Wallet ausserhalb von DFX öffnen* die öffentlichen Daten deines
+In der DFX-App zeigt *Einstellungen → Export → Wallet ausserhalb von DFX öffnen* die öffentlichen Daten deines
 Bitcoin-Kontos: den Fingerprint, den Kontoschlüssel (xpub) und einen Descriptor wie
 
 ```

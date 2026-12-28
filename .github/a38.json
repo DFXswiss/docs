@@ -5,19 +5,24 @@
   "mode": "enforce",
   "jobs": [
     {
-      "id": "build",
-      "name": "Build the site",
-      "command": "npm ci && npm run build",
+      "id": "light-checks",
+      "name": "Test, check the list of pages and build the site",
+      "command": "npm ci && npm test && node scripts/response-times/update.js --check && npm run build",
       "timeout_s": 900,
-      "workflow": ".github/workflows/dev.yaml",
-      "job": "deploy"
+      "workflow": ".github/workflows/light-checks.yml",
+      "job": "check"
     }
   ],
   "exclusions": [
     {
+      "workflow": ".github/workflows/dev.yaml",
+      "job": "deploy",
+      "reason": "Builds develop and deploys it to the development Pages project after a merge with deployment secrets; the build it runs is part of the required job light-checks, and the deployment is no pull-request test."
+    },
+    {
       "workflow": ".github/workflows/prd.yaml",
       "job": "deploy",
-      "reason": "Builds main and deploys it to the production Pages project after a release merge with deployment secrets; the build it runs is the same as the required build job, and the deployment is no pull-request test."
+      "reason": "Builds main and deploys it to the production Pages project after a release merge with deployment secrets; the build it runs is part of the required job light-checks, and the deployment is no pull-request test."
     },
     {
       "workflow": ".github/workflows/auto-release-pr.yaml",

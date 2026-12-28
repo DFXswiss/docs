@@ -13,7 +13,7 @@ vos mots cherche à vous voler.
 ## Ce dont vous avez besoin
 
 - **Vos 12 mots de récupération.** Dans l’application DFX, vous les trouvez sous
-  *Paramètres → Exporter la phrase de récupération*. Sans les mots, la restauration ne fonctionne pas : votre
+  *Paramètres → Exportation → Exporter la phrase de récupération*. Sans les mots, la restauration ne fonctionne pas : votre
   passkey n’ouvre le wallet que sur `app.dfx.swiss`, pas dans une autre application.
 - **L’un de ces wallets :** [Sparrow](https://sparrowwallet.com), [BlueWallet](https://bluewallet.io),
   [Electrum](https://electrum.org) ou [Blockstream App](https://blockstream.com/app/). Installez-le uniquement depuis
@@ -23,7 +23,7 @@ vos mots cherche à vous voler.
 
 1. **Préparez vos 12 mots.** Écrivez-les sur papier ; ne les enregistrez pas en photo ni dans un cloud. Tant que
    l’application DFX fonctionne, notez aussi la première adresse Bitcoin qu’elle affiche sous
-   *Paramètres → Ouvrir votre wallet en dehors de DFX* ; vous en aurez besoin à l’étape 4.
+   *Paramètres → Exportation → Ouvrir votre wallet en dehors de DFX* ; vous en aurez besoin à l’étape 4.
 2. **Installez l’un des wallets ci-dessus.**
 3. **Restaurez le wallet.** Choisissez l’option pour restaurer ou importer un wallet existant et saisissez les 12
    mots dans leur ordre. Si le wallet les demande, choisissez ces réglages :
@@ -41,7 +41,7 @@ vos mots cherche à vous voler.
    `m/84'/0'/0'` (Electrum l’écrit `m/84h/0h/0h` ; `h` et `'` signifient la même chose).
 4. **Vérifiez le résultat.** La première adresse de la liste d’adresses de l’autre wallet (dans Sparrow l’onglet
    *Addresses* ; dans Electrum cochez d’abord *View → Addresses*, puis ouvrez l’onglet *Addresses*) doit être
-   identique à la première adresse Bitcoin que vous avez notée dans l’application DFX (*Paramètres → Ouvrir votre
+   identique à la première adresse Bitcoin que vous avez notée dans l’application DFX (*Paramètres → Exportation → Ouvrir votre
    wallet en dehors de DFX*), et le solde doit correspondre au dernier solde de l’application DFX. Si vous n’avez
    pas pu noter l’adresse, une adresse sur laquelle vous avez déjà reçu des bitcoins doit figurer dans cette liste.
    Si les premières adresses ou les soldes diffèrent, vérifiez à nouveau le type, le chemin et la
@@ -53,7 +53,7 @@ vos mots cherche à vous voler.
 
 ## Voir le solde sans les mots
 
-Dans l’application DFX, *Paramètres → Ouvrir votre wallet en dehors de DFX* affiche les données publiques de votre
+Dans l’application DFX, *Paramètres → Exportation → Ouvrir votre wallet en dehors de DFX* affiche les données publiques de votre
 compte Bitcoin : l’empreinte (fingerprint), la clé du compte (xpub) et un descripteur tel que
 
 ```

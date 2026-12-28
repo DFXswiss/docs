@@ -82,6 +82,8 @@ export const SAMPLES = {
     [49011430178, 'push', 36],
     [49010132093, 'push', 47],
   ],
+  // added after the cutoff, so without a run in the window
+  'light-checks.yml': [],
   'main-from-develop.yml': [
     [50166617218, 'pull_request', 4],
     [50108463934, 'pull_request', 2],
@@ -103,6 +105,7 @@ export const DYNAMIC = {};
 export const WORKFLOWS = {
   'auto-release-pr.yaml': { ...cells(NONE, NONE, 'push'), digest: 'b2045aa0e588d830' },
   'dev.yaml': { ...cells(NONE, NONE, 'push'), digest: '1733629986babd6d' },
+  'light-checks.yml': { ...cells(NONE, NONE, 'push + PR after Review 1'), digest: '6071e6ed437c8e86' },
   'main-from-develop.yml': { ...cells('PR', NONE, NONE), digest: '839d69e54206e107' },
   'prd.yaml': { ...OFF, digest: '3757434f9ab18332' },
 };
