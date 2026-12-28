@@ -11,7 +11,7 @@ you installed yourself from its official source. Anyone who asks you for your wo
 
 ## What you need
 
-- **Your 12 recovery words.** In the DFX app you find them under *Settings → Export recovery phrase*.
+- **Your 12 recovery words.** In the DFX app you find them under *Settings → Export → Export recovery phrase*.
   Without the words the restore does not work: your passkey opens the wallet only on `app.dfx.swiss`, not in
   another app.
 - **One of these wallets:** [Sparrow](https://sparrowwallet.com), [BlueWallet](https://bluewallet.io),
@@ -21,7 +21,7 @@ you installed yourself from its official source. Anyone who asks you for your wo
 ## Step by step
 
 1. **Have your 12 words ready.** Write them on paper; do not store them as a photo or in a cloud. While the DFX
-   app still works, also note the first Bitcoin address it shows under *Settings → Open your wallet outside DFX*;
+   app still works, also note the first Bitcoin address it shows under *Settings → Export → Open your wallet outside DFX*;
    you use it in step 4.
 2. **Install one of the wallets above.**
 3. **Restore the wallet.** Choose the option to restore or import an existing wallet and enter the 12 words in
@@ -39,7 +39,7 @@ you installed yourself from its official source. Anyone who asks you for your wo
    (p2wpkh)" and keep the path `m/84'/0'/0'` (Electrum writes it `m/84h/0h/0h`; `h` and `'` mean the same).
 4. **Check the result.** The first address in the other wallet's address list (in Sparrow the *Addresses* tab; in
    Electrum first tick *View → Addresses*, then open the *Addresses* tab) must be the same as the first Bitcoin
-   address you noted from the DFX app (*Settings → Open your wallet outside DFX*), and the balance must match the
+   address you noted from the DFX app (*Settings → Export → Open your wallet outside DFX*), and the balance must match the
    last balance in the DFX app. If you could not note the address, an address you once received Bitcoin on must
    appear in that list. If the first addresses or the balances differ, check the type, the path and the passphrase
    again. Do not send funds before both match. The receive screen of the other wallet may show a later, unused
@@ -50,7 +50,7 @@ you installed yourself from its official source. Anyone who asks you for your wo
 
 ## Watch the balance without the words
 
-In the DFX app, *Settings → Open your wallet outside DFX* shows the public data of your Bitcoin account: the
+In the DFX app, *Settings → Export → Open your wallet outside DFX* shows the public data of your Bitcoin account: the
 fingerprint, the account key (xpub) and an output descriptor such as
 
 ```
