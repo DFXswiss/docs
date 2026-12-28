@@ -25,4 +25,5 @@ a line of their own.
 Pull requests follow the A38 method as DFXswiss/agent defines it in
 [docs/a38.md](https://github.com/DFXswiss/agent/blob/develop/docs/a38.md). This repository's configuration is
 [`.github/a38.json`](.github/a38.json) (required local jobs and exclusions) and
-[`.github/pr-guard.json`](.github/pr-guard.json) (target branches the Hub enforces and the allowed auto-merge base).
+[`.github/pr-guard.json`](.github/pr-guard.json) (target branches the Hub enforces, the light checks it starts and
+requires, and the allowed auto-merge base).
