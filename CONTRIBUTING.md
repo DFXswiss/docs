@@ -72,6 +72,12 @@ pull request.
 GitHub shows no check run of a dispatched run on a pull request, therefore the commit status. A merge through the Hub
 needs a green run on exactly the merged head (`lifecycle` of `.github/pr-guard.json`).
 
+- For a pull request that no task leads, the Hub dispatches the checks without a Review 1.
+- A pull request from a fork gets no dispatch. A person takes its change into a branch of this repository.
+
+A pull request that adds, renames or removes a page also runs `node scripts/response-times/update.js` and commits the
+list; otherwise the check of the list fails.
+
 A later push to `develop` replaces no run: each pushed commit has a run of its own. When the run of the current head of
 `develop` failed for a reason outside the change or was cancelled, renew it:
 
