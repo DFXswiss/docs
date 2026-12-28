@@ -25,16 +25,6 @@
       "reason": "Housekeeping on push to develop: opens the release pull request develop -> main when none is open; it tests nothing."
     },
     {
-      "workflow": ".github/workflows/a38-guard.yml",
-      "job": "guard",
-      "reason": "The A38 guard itself: audits the author report and review comments from the trusted default branch; it is no author test."
-    },
-    {
-      "workflow": ".github/workflows/a38-pr-event.yml",
-      "job": "event",
-      "reason": "Event signal of the release pull request develop -> main for the A38 guard; it has no permissions, checks out nothing and tests nothing."
-    },
-    {
       "workflow": ".github/workflows/main-from-develop.yml",
       "job": "only-develop",
       "reason": "Main-branch source policy (head must be this repository's develop). A merge condition of main, no code or test suite."
