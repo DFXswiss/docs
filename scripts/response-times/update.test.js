@@ -25,6 +25,8 @@ const HEADER = 'endpoint,duration_ms,measured_at,max_ms,max_reason';
 const ENDPOINTS = ['POST /v1/b', 'GET /v1/b', 'GET /v1/a/{id}'];
 const T1 = '2026-01-01T00:00:00.001Z';
 const T2 = '2026-01-01T00:00:00.002Z';
+const ABOVE_DEFAULT = DEFAULT_MAX_MS + 1;
+const NEEDS_REASON = new RegExp(`above the default of ${DEFAULT_MAX_MS} ms needs a reason: GET /v1/b,`);
 
 // Runs the script on a file of its own and gives its content, output and exit code.
 function run({ before, input, args, endpoints = ENDPOINTS }) {
@@ -143,9 +145,9 @@ describe('renewing the file', () => {
   test('says how many requests it left out were over the maximum', () => {
     const { text, output } = run({
       input: [
-        `response-time ${T1} 500.1ms 503 GET /v1/b`,
+        `response-time ${T1} ${DEFAULT_MAX_MS}.1ms 503 GET /v1/b`,
         `response-time ${T1} 650.0ms 200 GET /v1/b aborted`,
-        `response-time ${T1} 500.0ms 503 GET /v1/b`,
+        `response-time ${T1} ${DEFAULT_MAX_MS}.0ms 503 GET /v1/b`,
         `response-time ${T1} 650.0ms 200 HEAD /v1/b`,
         `response-time ${T1} 650.0ms 503 HEAD /v1/b`,
         `response-time ${T1} 650.0ms 400 M-SEARCH unmatched`,
@@ -156,7 +158,7 @@ describe('renewing the file', () => {
     assert.equal(text, csv('GET /v1/a/{id},0,0', 'GET /v1/b,0,0', 'POST /v1/b,0,0'));
     assert.deepEqual(output.slice(1), [
       '7 records read, not taken: 6 refused, failed, aborted or streamed, 1 without a row, 0 with a time that does not exist or is to come',
-      '5 of those not taken took longer than the maximum of their endpoint (500 ms without a row), open streams not counted',
+      `5 of those not taken took longer than the maximum of their endpoint (${DEFAULT_MAX_MS} ms without a row), open streams not counted`,
     ]);
   });
 
@@ -192,16 +194,76 @@ describe('renewing the file', () => {
     const before = fullCsv(
       `GET /v1/a/{id},650.0,${T1},800,large export`,
       `GET /v1/b,250.0,${T1},200,`,
-      `POST /v1/b,500.1,${T1},500,`,
+      `POST /v1/b,${DEFAULT_MAX_MS}.1,${T1},${DEFAULT_MAX_MS},`,
     );
     const output = [
       '3 endpoints, 3 measured, 2 over their maximum',
       'over its maximum: GET /v1/b 250.0 ms > 200 ms',
-      'over its maximum: POST /v1/b 500.1 ms > 500 ms',
+      `over its maximum: POST /v1/b ${DEFAULT_MAX_MS}.1 ms > ${DEFAULT_MAX_MS} ms`,
     ];
 
     assert.deepEqual(run({ before }), { code: 0, output, text: before });
     assert.deepEqual(run({ before, args: ['--check'] }), { code: 0, output, text: before });
+  });
+
+  describe('names a request over the maximum that is not the value of its row', () => {
+    const endpoints = ['GET /v1/b'];
+    const slow = `response-time ${T1} 900.0ms 200 GET /v1/b`;
+    const fast = `response-time ${T2} 300.0ms 200 GET /v1/b`;
+    const named = (ms, time, max = DEFAULT_MAX_MS) =>
+      `over its maximum, not the last value: GET /v1/b ${ms} ms > ${max} ms at ${time}`;
+
+    test('a newer one of the same input replaces it, in either order, and a line read twice counts once', () => {
+      for (const lines of [
+        [slow, fast],
+        [fast, slow],
+        [slow, slow, fast, slow],
+      ]) {
+        const { code, output, text } = run({ input: lines.join('\n'), endpoints });
+
+        assert.equal(code, 0);
+        assert.equal(text, csv(`GET /v1/b,300.0,${T2}`));
+        assert.equal(output[0], '1 endpoints, 1 measured, 0 over their maximum');
+        assert.match(output[1], /^\d records read/);
+        assert.deepEqual(output.slice(2), [named('900.0', T1)]);
+        assert.equal(run({ before: text, input: lines.join('\n'), endpoints }).text, text);
+      }
+    });
+
+    test('the row is newer, or as new and slower', () => {
+      const newer = csv(`GET /v1/b,300.0,${T2}`);
+      const slower = csv(`GET /v1/b,950.0,${T1}`);
+
+      for (const before of [newer, slower]) {
+        const { output, text } = run({ before, input: slow, endpoints });
+
+        assert.equal(text, before);
+        assert.equal(output.at(-1), named('900.0', T1));
+      }
+    });
+
+    test('names the value of the row only with its row, also when it is read twice or again', () => {
+      const input = [slow, slow].join('\n');
+      const first = run({ input, endpoints });
+      const again = run({ before: first.text, input, endpoints });
+
+      assert.equal(first.text, csv(`GET /v1/b,900.0,${T1}`));
+      assert.deepEqual(first.output, [
+        '1 endpoints, 1 measured, 1 over their maximum',
+        `over its maximum: GET /v1/b 900.0 ms > ${DEFAULT_MAX_MS} ms`,
+        '2 records read, not taken: 0 refused, failed, aborted or streamed, 0 without a row, 0 with a time that does not exist or is to come',
+      ]);
+      assert.deepEqual(again, first);
+    });
+
+    test('judges it against the maximum of its row, in the order read', () => {
+      const before = fullCsv(`GET /v1/b,300.0,${T2},800,large export`);
+      const input = ['900.0', '650.0', '800.04'].map((ms) => `response-time ${T1} ${ms}ms 200 GET /v1/b`).join('\n');
+      const { output, text } = run({ before, input, endpoints });
+
+      assert.equal(text, before);
+      assert.deepEqual(output.slice(2), [named('900.0', T1, 800), named('800.1', T1, 800)]);
+    });
   });
 
   test('stops at an endpoint whose name the file cannot hold, and writes nothing', () => {
@@ -216,7 +278,7 @@ describe('renewing the file', () => {
   });
 
   test('changes nothing when it runs again', () => {
-    const input = `response-time ${T1} 500.04ms 200 GET /v1/b\n`;
+    const input = `response-time ${T1} ${DEFAULT_MAX_MS}.04ms 200 GET /v1/b\n`;
     const first = run({ input });
 
     assert.equal(run({ before: first.text, input }).text, first.text);
@@ -280,9 +342,9 @@ describe('--max', () => {
   });
 
   test('takes a reason at or below the default', () => {
-    const { text } = run({ before, args: ['--max', 'POST /v1/b', '500', 'static page'] });
+    const { text } = run({ before, args: ['--max', 'POST /v1/b', String(DEFAULT_MAX_MS), 'static page'] });
 
-    assert.match(text, /^POST \/v1\/b,0,0,500,static page$/m);
+    assert.ok(text.endsWith(`\nPOST /v1/b,0,0,${DEFAULT_MAX_MS},static page\n`), text);
   });
 
   test('refuses every bad case and writes nothing', () => {
@@ -299,8 +361,8 @@ describe('--max', () => {
           max(ms, 'reason'),
           /positive integer/,
         ]),
-        [max('501'), /above the default of 500 ms needs a reason: GET \/v1\/b,/],
-        [max('501', ''), /needs a reason/],
+        [max(String(ABOVE_DEFAULT)), NEEDS_REASON],
+        [max(String(ABOVE_DEFAULT), ''), NEEDS_REASON],
         ...['a,b', 'a "b"', 'a\nb', 'a\rb', ' a', 'a ', ' '].map((reason) => [max('800', reason), /a reason has no/]),
         [max('800', '--help'), /unknown option --help:/],
         [max('800', 'reason', '--check'), /no --check/],
@@ -419,20 +481,19 @@ describe('the form of the file', () => {
 
   test('takes a maximum above the default only with a reason', () => {
     const endpoints = ['GET /v1/b'];
-    const justified = fullCsv('GET /v1/b,0,0,501,large export');
-    const unjustified = fullCsv('GET /v1/b,0,0,501,');
-    const message = /above the default of 500 ms needs a reason: GET \/v1\/b,/;
+    const justified = fullCsv(`GET /v1/b,0,0,${ABOVE_DEFAULT},large export`);
+    const unjustified = fullCsv(`GET /v1/b,0,0,${ABOVE_DEFAULT},`);
 
     assert.deepEqual(parseCsv(justified).get('GET /v1/b'), {
       duration: '',
       measuredAt: '',
-      maxMs: 501,
+      maxMs: ABOVE_DEFAULT,
       reason: 'large export',
     });
     assert.equal(run({ before: justified, args: ['--check'], endpoints }).code, 0);
-    assert.throws(() => parseCsv(unjustified), message);
-    assert.throws(() => run({ before: unjustified, args: ['--check'], endpoints }), message);
-    assert.throws(() => run({ before: unjustified, endpoints }), message);
+    assert.throws(() => parseCsv(unjustified), NEEDS_REASON);
+    assert.throws(() => run({ before: unjustified, args: ['--check'], endpoints }), NEEDS_REASON);
+    assert.throws(() => run({ before: unjustified, endpoints }), NEEDS_REASON);
   });
 
   test('takes a reason without comma, double quote, line break or outer space', () => {
@@ -449,9 +510,9 @@ describe('the form of the file', () => {
       [18, undefined, '18.0'],
       [0.04, undefined, '0.0'],
       [100.04, undefined, '100.0'],
-      [500, undefined, '500.0'],
-      [500.04, undefined, '500.1'],
-      [500.06, undefined, '500.1'],
+      [DEFAULT_MAX_MS, undefined, `${DEFAULT_MAX_MS}.0`],
+      [DEFAULT_MAX_MS + 0.04, undefined, `${DEFAULT_MAX_MS}.1`],
+      [DEFAULT_MAX_MS + 0.06, undefined, `${DEFAULT_MAX_MS}.1`],
       [1234.56, undefined, '1234.6'],
       [500.04, 800, '500.0'],
       [800, 800, '800.0'],

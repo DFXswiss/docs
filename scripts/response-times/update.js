@@ -11,8 +11,13 @@
  * Every endpoint has a maximum response time of its own, `max_ms` of its row; a new row gets DEFAULT_MAX_MS. A maximum
  * above that default needs its reason in `max_reason`: without one the file is refused, by --check and by every other
  * run. A reason holds no comma, double quote or line break. --max sets both, without a reason it clears the one there
- * is, and a refused --max writes nothing. Every measured value is judged against the maximum of its own row: the
- * summary counts those over it, a line for each names them, and the exit code stays the same.
+ * is, and a refused --max writes nothing.
+ *
+ * Every measured value is judged against the maximum of its own row. The summary counts the rows whose value is over
+ * it, and a line for each names them. A successful, complete request of an endpoint with a row that was over the
+ * maximum but is not the value of the row, because another record of the input or the row itself is newer (or as new
+ * and slower), gets a line of its own with its time. Records with the same endpoint, time and written duration are one
+ * request, so a line read twice is named once and the value of the row not again. None of this changes the exit code.
  *
  * A record starts a log line or stands directly behind what the server itself writes there (BEFORE); the line may be
  * plain text or one JSON object per line with the text in `line`, as a log store exports it:
@@ -133,24 +138,32 @@ function renew(rows, endpoints, records) {
   const added = { duration: '', measuredAt: '', maxMs: DEFAULT_MAX_MS, reason: '' };
   const next = new Map([...endpoints].sort(byPath).map((e) => [e, rows.get(e) ?? added]));
   const skipped = { incomplete: 0, slow: 0, time: 0, unknown: 0 };
+  const slow = new Map(); // the taken requests over the maximum of their row, each one once
 
   for (const record of records) {
     const row = next.get(record.endpoint);
     const isComplete = record.status >= 200 && record.status < 400 && !record.end;
     const isPast = isPastTime(record.measuredAt);
     if (row && isComplete && isPast) {
+      const { endpoint, measuredAt } = record;
+      const duration = formatDuration(record.ms, row.maxMs);
+      if (record.ms > row.maxMs)
+        slow.set(`${endpoint} ${measuredAt} ${duration}`, { endpoint, duration, measuredAt, maxMs: row.maxMs });
       // Of two records of one millisecond the slower one counts, whatever the order of the lines.
-      const isSameTime = record.measuredAt === row.measuredAt;
-      if (record.measuredAt > row.measuredAt || (isSameTime && record.ms > Number(row.duration))) {
-        const duration = formatDuration(record.ms, row.maxMs);
-        next.set(record.endpoint, { ...row, duration, measuredAt: record.measuredAt });
-      }
+      const isSameTime = measuredAt === row.measuredAt;
+      if (measuredAt > row.measuredAt || (isSameTime && record.ms > Number(row.duration)))
+        next.set(endpoint, { ...row, duration, measuredAt });
       continue;
     }
     skipped[!isPast ? 'time' : isComplete ? 'unknown' : 'incomplete'] += 1;
     if (record.end !== 'stream' && record.ms > (row?.maxMs ?? DEFAULT_MAX_MS)) skipped.slow += 1;
   }
-  return { rows: next, skipped };
+  // The value of a row is named with its row.
+  const replaced = [...slow.values()].filter(({ endpoint, duration, measuredAt }) => {
+    const row = next.get(endpoint);
+    return measuredAt !== row.measuredAt || duration !== row.duration;
+  });
+  return { rows: next, skipped, replaced };
 }
 
 // The measured rows over the maximum of their own row.
@@ -202,7 +215,7 @@ function main(args, { file = FILE, endpoints = listEndpoints(ROOT), log = consol
   if (isCheck && sources.length) throw new Error('--check takes no file');
 
   const records = sources.flatMap((source) => parseRecords(fs.readFileSync(source === '-' ? 0 : source, 'utf8')));
-  const { rows, skipped } = renew(parseCsv(before), endpoints, records);
+  const { rows, skipped, replaced } = renew(parseCsv(before), endpoints, records);
   const after = formatCsv(rows);
   parseCsv(after); // an endpoint whose name the file cannot hold stops the run
   report(rows, log);
@@ -222,6 +235,8 @@ function main(args, { file = FILE, endpoints = listEndpoints(ROOT), log = consol
         `${skipped.slow} of those not taken took longer than the maximum of their endpoint ` +
           `(${DEFAULT_MAX_MS} ms without a row), open streams not counted`,
       );
+    for (const { endpoint, duration, measuredAt, maxMs } of replaced)
+      log(`over its maximum, not the last value: ${endpoint} ${duration} ms > ${maxMs} ms at ${measuredAt}`);
   }
   fs.writeFileSync(file, after);
   return 0;

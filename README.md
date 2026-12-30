@@ -15,8 +15,9 @@ node scripts/response-times/update.js requests.log
 
 Every page has a maximum response time of its own, `max_ms`, by default 500 ms. A maximum above the default needs its
 reason in `max_reason`; without one the check of the list fails. Every measured value is judged against the maximum of
-its own row, and the script names each one over it. The script also sets the maximum of a page, with the reason behind
-it (no comma, double quote or line break):
+its own row. The script names each page whose value in the list is over it and, when it reads records, also each
+successful load over it that is not the value in the list, with its time. The script also sets the maximum of a page,
+with the reason behind it (no comma, double quote or line break):
 
 ```sh
 node scripts/response-times/update.js --max "/en/faq.html" 800 "<reason>"
