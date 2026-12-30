@@ -76,7 +76,9 @@ needs a green run on exactly the merged head (`lifecycle` of `.github/pr-guard.j
 - A pull request from a fork gets no dispatch. A person takes its change into a branch of this repository.
 
 A pull request that adds, renames or removes a page also runs `node scripts/response-times/update.js` and commits the
-list; otherwise the check of the list fails.
+list; otherwise the check of the list fails. The check also fails on a row without a maximum response time and on a
+maximum above the default of 500 ms without a reason. A pull request that changes a maximum sets it with
+`node scripts/response-times/update.js --max "<endpoint>" <ms> [reason ...]`, and the review judges the reason.
 
 A later push to `develop` replaces no run: each pushed commit has a run of its own. When the run of the current head of
 `develop` failed for a reason outside the change or was cancelled, renew it:
