@@ -40,8 +40,8 @@ Full explanation.
 ## Test and review protocol
 
 This repository works by the A38 method as DFXswiss/agent defines it:
-[docs/a38.md](https://github.com/DFXswiss/agent/blob/develop/docs/a38.md). Nothing of the method is defined here. The
-configuration is `.github/a38.json` and `.github/pr-guard.json`. Local facts of this repository:
+[docs/a38.md](https://github.com/DFXswiss/agent/blob/develop/docs/a38.md). The method is binding here, and nothing of
+it is defined here. The configuration is `.github/a38.json` and `.github/pr-guard.json`. Local facts of this repository:
 
 - Branches `develop` and `main`, no `staging`; feature pull requests go into `develop`.
 - Light checks of a feature pull request: the job `check` of `light-checks.yml`, which runs in full, without a selector
@@ -71,6 +71,14 @@ pull request.
 
 GitHub shows no check run of a dispatched run on a pull request, therefore the commit status. A merge through the Hub
 needs a green run on exactly the merged head (`lifecycle` of `.github/pr-guard.json`).
+
+- For a pull request that no task leads, the Hub dispatches the checks without a Review 1.
+- A pull request from a fork gets no dispatch. A person takes its change into a branch of this repository.
+
+A pull request that adds, renames or removes a page also runs `node scripts/response-times/update.js` and commits the
+list; otherwise the check of the list fails. The check also fails on a row without a maximum response time and on a
+maximum above the default of 500 ms without a reason. A pull request that changes a maximum sets it with
+`node scripts/response-times/update.js --max "<endpoint>" <ms> [reason ...]`, and the review judges the reason.
 
 A later push to `develop` replaces no run: each pushed commit has a run of its own. When the run of the current head of
 `develop` failed for a reason outside the change or was cancelled, renew it:
