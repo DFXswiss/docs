@@ -13,12 +13,24 @@ never by hand:
 node scripts/response-times/update.js requests.log
 ```
 
+Every page has a maximum response time of its own, `max_ms`, by default 500 ms. A maximum above the default needs its
+reason in `max_reason`; without one the check of the list fails. Every measured value is judged against the maximum of
+its own row, and the script names each one over it. The script also sets the maximum of a page, with the reason behind
+it (no comma, double quote or line break):
+
+```sh
+node scripts/response-times/update.js --max "/en/faq.html" 800 "<reason>"
+```
+
+The rule and its method are those of
+[DFXswiss/agent](https://github.com/DFXswiss/agent/blob/develop/docs/a38.md#response-times).
+
 The script reads lines with a record `response-time <time> <duration>ms <status> <page>`, where the page is named as it
 is built (`/en/faq.html`, `/en/`). It replaces a row only with a newer record (of two of the same millisecond the slower
-one counts), keeps the other rows, gives a page the code adds a row and drops the row of a page the code no longer has;
-`--check` says whether the file is current. Only a page the code has reaches the file. Failed and aborted loads and
-records with a time that does not exist or is still to come are left out and counted in the output, those over 100 ms on
-a line of their own.
+one counts), keeps the other rows and every maximum with its reason, gives a page the code adds a row with the default
+maximum and drops the row of a page the code no longer has; `--check` says whether the file is current. Only a page the
+code has reaches the file. Failed and aborted loads and records with a time that does not exist or is still to come are
+left out and counted in the output, those over the maximum of their page on a line of their own.
 
 ## Pull requests (A38)
 
